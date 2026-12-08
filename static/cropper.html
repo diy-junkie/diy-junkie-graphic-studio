@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071e42">
+<title>DIY JUNKIE · Print Cropper</title>
+<style>
+:root{color-scheme:dark;--bg:#081426;--panel:#10223d;--line:#29415f;--blue:#2463a5;--orange:#f47b14;--muted:#a9bad0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7fb;font:15px Arial,sans-serif}
+header{padding:18px 20px;background:#071e42;border-bottom:1px solid var(--line)}
+header strong{font-size:19px;letter-spacing:.5px}header small{display:block;color:#b8c9df;margin-top:6px}
+main{max-width:1180px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 14px;color:#fff}label{display:block;font-size:13px;color:#d5e1ef;margin:12px 0 6px}
+input,select,button{width:100%;border:1px solid #49617f;border-radius:8px;padding:11px;background:#09182c;color:#fff;font-size:14px}
+input[type=range]{padding:0;accent-color:var(--orange)}input[type=file]{padding:9px}
+button{border:0;background:var(--blue);font-weight:700;cursor:pointer;margin-top:10px}
+button.primary{background:var(--orange);color:#111}button:disabled{opacity:.45;cursor:not-allowed}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.muted{color:var(--muted);font-size:12px;line-height:1.5}
+.previewWrap{background:#050b14;border:1px solid var(--line);border-radius:10px;padding:10px;min-height:360px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+canvas{display:block;max-width:100%;height:auto;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.stat{font-size:12px;color:#c7d5e6;margin-top:10px;line-height:1.5}.warn{color:#ffc078}.ok{color:#9de0b1}
+.hidden{display:none!important}
+@media(max-width:800px){main{grid-template-columns:1fr;padding:10px}.previewWrap{min-height:280px}header{padding:15px}}
+</style>
+</head>
+<body>
+<header><strong>DIY JUNKIE GRAPHIC STUDIO</strong><small>PRINT IMAGE CROPPER · UPSCALE · PNG EXPORT</small></header>
+<main>
+<section>
+ <div class="panel">
+  <h2>01 / Import Image</h2>
+  <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp">
+  <p class="muted">Select a clear original image. Large source images are recommended for large-format printing.</p>
+  <div id="fileInfo" class="stat">No image selected.</div>
+ </div>
+ <div class="panel">
+  <h2>02 / Print Size</h2>
+  <label>Preset</label>
+  <select id="preset"><option value="2x4">2 × 4 ft (Portrait)</option><option value="4x2">4 × 2 ft (Landscape)</option><option value="5x10">5 × 10 ft (Portrait)</option><option value="10x5">10 × 5 ft (Landscape)</option><option value="custom">Custom size</option></select>
+  <div class="grid2">
+   <div><label>Width (feet)</label><input id="feetW" type="number" min=".1" max="30" step=".1" value="2"></div>
+   <div><label>Height (feet)</label><input id="feetH" type="number" min=".1" max="30" step=".1" value="4"></div>
+  </div>
+  <label>Resolution (DPI)</label>
+  <select id="dpi"><option value="300">300 DPI · High detail</option><option value="200">200 DPI</option><option value="150">150 DPI · Large print</option><option value="100" selected>100 DPI · Very large print</option><option value="72">72 DPI · Viewing distance</option></select>
+  <div id="dimensions" class="stat">Output: 2400 × 4800 px</div>
+  <p class="muted">Export is limited to 120 megapixels and 32,000 px per side to reduce browser memory errors. The app will warn you if a selected combination exceeds this limit.</p>
+ </div>
+ <div class="panel">
+  <h2>03 / Adjust Image</h2>
+  <label>Zoom <span id="zoomLabel">1.00×</span></label><input id="zoom" type="range" min="1" max="4" step=".01" value="1">
+  <div class="grid2">
+   <div><label>Horizontal position</label><input id="panX" type="range" min="-500" max="500" value="0"></div>
+   <div><label>Vertical position</label><input id="panY" type="range" min="-500" max="500" value="0"></div>
+  </div>
+  <button id="trim" class="secondary">AUTO TRIM WHITE BORDERS</button>
+  <button id="reset" class="secondary">RESET CROP</button>
+  <p class="muted">Drag the image in the preview to reposition it. Zoom and position controls provide finer adjustment.</p>
+ </div>
+ <div class="panel">
+  <h2>04 / Export</h2>
+  <button id="export" class="primary" disabled>EXPORT PRINT PNG</button>
+  <div id="status" class="stat">Import an image to begin.</div>
+ </div>
+</section>
+<section class="panel">
+ <h2>Live Crop Preview</h2>
+ <div class="previewWrap"><canvas id="preview" width="900" height="600"></canvas></div>
+ <div id="previewInfo" class="stat">The crop boundary shows the final print area.</div>
+</section>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const preview=$("preview"),ctx=preview.getContext("2d");
+let img=null,trimBox=null,zoom=1,panX=0,panY=0,drag=null,sourceName="artwork";
+const MAX_PIXELS=120000000,MAX_SIDE=32000;
+function dimensions(){
+ const w=Math.max(.1,Number($("feetW").value)||.1),h=Math.max(.1,Number($("feetH").value)||.1),dpi=Number($("dpi").value);
+ return {w,h,dpi,pw:Math.round(w*12*dpi),ph:Math.round(h*12*dpi)};
+}
+function cropFrame(){
+ const {w,h}=dimensions(),ratio=w/h,pad=34,availW=preview.width-pad*2,availH=preview.height-pad*2;
+ let cw=availW,ch=cw/ratio;if(ch>availH){ch=availH;cw=ch*ratio}
+ return {x:(preview.width-cw)/2,y:(preview.height-ch)/2,w:cw,h:ch};
+}
+function activeImage(){return trimBox||{x:0,y:0,w:img.naturalWidth,h:img.naturalHeight}}
+function geometry(){
+ const f=cropFrame(),b=activeImage(),base=Math.max(f.w/b.w,f.h/b.h),s=base*zoom;
+ const dw=b.w*s,dh=b.h*s,left=f.x+(f.w-dw)/2+panX,top=f.y+(f.h-dh)/2+panY;
+ return {f,b,s,left,top};
+}
+function draw(){
+ ctx.clearRect(0,0,preview.width,preview.height);ctx.fillStyle="#050b14";ctx.fillRect(0,0,preview.width,preview.height);
+ if(!img){ctx.fillStyle="#a9bad0";ctx.font="22px Arial";ctx.textAlign="center";ctx.fillText("Import an image to preview",preview.width/2,preview.height/2);return}
+ const g=geometry();
+ ctx.save();ctx.beginPath();ctx.rect(g.f.x,g.f.y,g.f.w,g.f.h);ctx.clip();
+ ctx.drawImage(img,g.b.x,g.b.y,g.b.w,g.b.h,g.left,g.top,g.b.w*g.s,g.b.h*g.s);
+ ctx.restore();
+ ctx.strokeStyle="#f47b14";ctx.lineWidth=3;ctx.strokeRect(g.f.x,g.f.y,g.f.w,g.f.h);
+ ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect(12,12,190,27);
+ ctx.fillStyle="#fff";ctx.font="13px Arial";ctx.textAlign="left";ctx.fillText(dimensions().w+" × "+dimensions().h+" ft",22,30);
+}
+function updateDimensions(){
+ const d=dimensions(),mp=(d.pw*d.ph/1e6);
+ $("dimensions").textContent="Output: "+d.pw.toLocaleString()+" × "+d.ph.toLocaleString()+" px · "+mp.toFixed(1)+" MP";
+ const valid=d.pw<=MAX_SIDE&&d.ph<=MAX_SIDE&&d.pw*d.ph<=MAX_PIXELS;
+ $("dimensions").className="stat "+(valid?"ok":"warn");
+ $("export").disabled=!img||!valid;
+ if(!valid)$("status").textContent="Selected size exceeds the safe browser export limit. Reduce DPI or print dimensions.";
+ draw();
+}
+function reset(){zoom=1;panX=0;panY=0;$("zoom").value="1";$("panX").value="0";$("panY").value="0";$("zoomLabel").textContent="1.00×";draw()}
+$("file").addEventListener("change",e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ if(file.size>40*1024*1024){$("status").textContent="File is larger than 40 MB. Choose a smaller or optimized image.";return}
+ const url=URL.createObjectURL(file),next=new Image();
+ next.onload=()=>{if(img&&img._url)URL.revokeObjectURL(img._url);img=next;img._url=url;sourceName=(file.name||"artwork").replace(/\.[^.]+$/,"");trimBox=null;reset();$("fileInfo").textContent=file.name+" · "+img.naturalWidth+" × "+img.naturalHeight+" px";$("export").disabled=false;$("status").textContent="Image loaded. Adjust the crop, then export.";updateDimensions()};
+ next.onerror=()=>{$("status").textContent="Could not open this image.";URL.revokeObjectURL(url)};
+ next.src=url;
+});
+$("preset").addEventListener("change",()=>{
+ const v=$("preset").value,map={"2x4":[2,4],"4x2":[4,2],"5x10":[5,10],"10x5":[10,5]};
+ if(map[v]){$("feetW").value=map[v][0];$("feetH").value=map[v][1]}
+ updateDimensions();
+});
+$("feetW").addEventListener("input",()=>{$("preset").value="custom";updateDimensions()});
+$("feetH").addEventListener("input",()=>{$("preset").value="custom";updateDimensions()});
+$("dpi").addEventListener("change",updateDimensions);
+$("zoom").addEventListener("input",()=>{zoom=Number($("zoom").value);$("zoomLabel").textContent=zoom.toFixed(2)+"×";draw()});
+$("panX").addEventListener("input",()=>{panX=Number($("panX").value);draw()});
+$("panY").addEventListener("input",()=>{panY=Number($("panY").value);draw()});
+$("reset").onclick=reset;
+$("trim").onclick=()=>{
+ if(!img)return;
+ $("status").textContent="Scanning border pixels…";
+ const max=1400,scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),sw=Math.max(1,Math.round(img.naturalWidth*scale)),sh=Math.max(1,Math.round(img.naturalHeight*scale));
+ const c=document.createElement("canvas");c.width=sw;c.height=sh;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,sw,sh);
+ const data=x.getImageData(0,0,sw,sh).data;let minX=sw,minY=sh,maxX=-1,maxY=-1;
+ for(let y=0;y<sh;y++)for(let xx=0;xx<sw;xx++){const i=(y*sw+xx)*4;const nearWhite=data[i]>242&&data[i+1]>242&&data[i+2]>242;const transparent=data[i+3]<12;if(!nearWhite&&!transparent){if(xx<minX)minX=xx;if(y<minY)minY=y;if(xx>maxX)maxX=xx;if(y>maxY)maxY=y}}
+ if(maxX<0){$("status").textContent="No clear white/transparent border detected.";return}
+ const sx=img.naturalWidth/sw,sy=img.naturalHeight/sh;trimBox={x:minX*sx,y:minY*sy,w:(maxX-minX+1)*sx,h:(maxY-minY+1)*sy};reset();$("status").textContent="White/transparent border trimmed. Check the preview before exporting.";
+};
+function crc32(bytes){let c=-1;for(let i=0;i<bytes.length;i++){c^=bytes[i];for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1)}return(c^-1)>>>0}
+function readU32(a,o){return ((a[o]*16777216)+(a[o+1]<<16)+(a[o+2]<<8)+a[o+3])>>>0}
+function writeU32(a,o,v){a[o]=(v>>>24)&255;a[o+1]=(v>>>16)&255;a[o+2]=(v>>>8)&255;a[o+3]=v&255}
+function addDpiMetadata(buffer,dpi){
+ const src=new Uint8Array(buffer),phys=new Uint8Array(9);writeU32(phys,0,Math.round(dpi/0.0254));writeU32(phys,4,Math.round(dpi/0.0254));phys[8]=1;
+ const type=new TextEncoder().encode("pHYs"),crcInput=new Uint8Array(13);crcInput.set(type,0);crcInput.set(phys,4);
+ const chunk=new Uint8Array(21);writeU32(chunk,0,9);chunk.set(type,4);chunk.set(phys,8);writeU32(chunk,17,crc32(crcInput));
+ const out=new Uint8Array(src.length+chunk.length);out.set(src.slice(0,33),0);out.set(chunk,33);out.set(src.slice(33),54);return new Blob([out],{type:"image/png"});
+}
+$("export").onclick=async()=>{
+ if(!img)return;const d=dimensions();if(d.pw*d.ph>MAX_PIXELS||d.pw>MAX_SIDE||d.ph>MAX_SIDE){$("status").textContent="Export exceeds the browser safety limit. Reduce DPI.";return}
+ const g=geometry(),sx=(g.f.x-g.left)/g.s+g.b.x,sy=(g.f.y-g.top)/g.s+g.b.y,sw=g.f.w/g.s,sh=g.f.h/g.s;
+ const out=document.createElement("canvas");out.width=d.pw;out.height=d.ph;
+ const ox=out.getContext("2d");if(!ox){$("status").textContent="Could not create export canvas. Try a lower DPI.";return}
+ $("export").disabled=true;$("status").textContent="Rendering "+d.pw.toLocaleString()+" × "+d.ph.toLocaleString()+" pixels…";
+ await new Promise(r=>setTimeout(r,60));
+ try{
+  ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality="high";
+  ox.drawImage(img,sx,sy,sw,sh,0,0,d.pw,d.ph);
+  const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed. Try lower DPI.")),"image/png"));
+  const raw=await blob.arrayBuffer(),finalBlob=addDpiMetadata(raw,d.dpi);
+  const link=document.createElement("a"),url=URL.createObjectURL(finalBlob);link.href=url;link.download=sourceName+"_"+d.w+"x"+d.h+"ft_"+d.dpi+"dpi.png";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  $("status").textContent="PNG exported successfully · "+d.pw+" × "+d.ph+" px · "+d.dpi+" DPI metadata.";
+ }catch(err){$("status").textContent="Export failed: "+err.message+" Reduce DPI and try again."}
+ finally{out.width=1;out.height=1;$("export").disabled=false}
+};
+let pointer=null;
+preview.addEventListener("pointerdown",e=>{if(!img)return;const r=preview.getBoundingClientRect(),x=(e.clientX-r.left)*preview.width/r.width,y=(e.clientY-r.top)*preview.height/r.height;pointer={x,y,px:panX,py:panY};preview.setPointerCapture(e.pointerId)});
+preview.addEventListener("pointermove",e=>{if(!pointer)return;const r=preview.getBoundingClientRect();panX=pointer.px+(e.clientX-(r.left+r.width*(pointer.x/preview.width)))*preview.width/r.width;panY=pointer.py+(e.clientY-(r.top+r.height*(pointer.y/preview.height)))*preview.height/r.height;$("panX").value=Math.max(-500,Math.min(500,panX));$("panY").value=Math.max(-500,Math.min(500,panY));panX=Number($("panX").value);panY=Number($("panY").value);draw()});
+preview.addEventListener("pointerup",()=>pointer=null);preview.addEventListener("pointercancel",()=>pointer=null);
+updateDimensions();
+})();
+</script>
+</body>
+</html>
