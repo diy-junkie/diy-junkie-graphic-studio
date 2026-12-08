@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from flask import Flask, jsonify, render_template_string, request, send_file
+from flask import Flask, g, jsonify, render_template_string, request, send_file
 from PIL import Image, ImageOps
 
 app = Flask(__name__)
@@ -77,7 +77,7 @@ def login_required(fn):
         user = current_user()
         if not user:
             return jsonify(error="Authentication required. Please sign in again."), 401
-        request.current_user = user
+        g.current_user = user
         return fn(*args, **kwargs)
     return wrapped
 
@@ -448,7 +448,7 @@ def auth_refresh():
 @app.route("/auth/me")
 @login_required
 def auth_me():
-    user = request.current_user
+    user = g.current_user
     return jsonify(id=user.get("id"), email=user.get("email"))
 
 
