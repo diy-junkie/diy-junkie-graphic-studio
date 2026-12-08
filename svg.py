@@ -559,7 +559,7 @@ def convert():
             request.form.get("mode", "color"),
         )
 
-        _, svg_dir, history_file = user_storage(request.current_user)
+        _, svg_dir, history_file = user_storage(g.current_user)
         project_id = uuid.uuid4().hex
         svg_path = svg_dir / f"{project_id}.svg"
         svg_path.write_text(svg, encoding="utf-8")
@@ -587,7 +587,7 @@ def convert():
 def download_svg(project_id):
     if not re.fullmatch(r"[0-9a-f]{32}", project_id):
         return jsonify(error="SVG not found."), 404
-    _, svg_dir, _ = user_storage(request.current_user)
+    _, svg_dir, _ = user_storage(g.current_user)
     path = svg_dir / f"{project_id}.svg"
     if not path.is_file():
         return jsonify(error="SVG not found."), 404
@@ -603,7 +603,7 @@ def download_png(project_id):
 @app.route("/history")
 @login_required
 def history():
-    _, _, history_file = user_storage(request.current_user)
+    _, _, history_file = user_storage(g.current_user)
     return jsonify(load_history(history_file))
 
 
