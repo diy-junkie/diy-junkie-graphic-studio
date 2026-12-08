@@ -29,80 +29,22 @@ SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
 ALLOWED = {"png", "jpg", "jpeg", "webp", "bmp"}
 
 
-def supabase_request(path, method="GET", payload=None, access_token=None):
-    if not SUPABASE_URL or not SUPABASE_ANON_KEY:
-        raise RuntimeError("Authentication is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY.")
-    headers = {
-        "apikey": SUPABASE_ANON_KEY,
-        "Content-Type": "application/json",
-    }
-    if access_token:
-        headers["Authorization"] = f"Bearer {access_token}"
-    body = json.dumps(payload).encode("utf-8") if payload is not None else None
-    req = Request(f"{SUPABASE_URL}/auth/v1/{path}", data=body, headers=headers, method=method)
+SVG_DIR = DATA_DIR / "svg"
+HISTORY_FILE = DATA_DIR / "history.json"
+SVG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def load_history():
     try:
-        with urlopen(req, timeout=15) as response:
-            raw = response.read().decode("utf-8")
-            return json.loads(raw) if raw else {}
-    except HTTPError as exc:
-        try:
-            detail = json.loads(exc.read().decode("utf-8"))
-            message = detail.get("msg") or detail.get("message") or detail.get("error_description") or detail.get("error") or "Authentication request failed."
-        except Exception:
-            message = "Authentication request failed."
-        raise ValueError(message) from exc
-    except (URLError, TimeoutError) as exc:
-        raise RuntimeError("Cannot connect to the authentication service.") from exc
-
-
-def current_user():
-    header = request.headers.get("Authorization", "")
-    if not header.startswith("Bearer "):
-        return None
-    token = header[7:].strip()
-    if not token:
-        return None
-    try:
-        user = supabase_request("user", access_token=token)
-        if not user.get("id"):
-            return None
-        return user
-    except Exception:
-        return None
-
-
-def login_required(fn):
-    @wraps(fn)
-    def wrapped(*args, **kwargs):
-        user = current_user()
-        if not user:
-            return jsonify(error="Authentication required. Please sign in again."), 401
-        g.current_user = user
-        return fn(*args, **kwargs)
-    return wrapped
-
-
-def user_storage(user):
-    # Supabase supplies the authenticated UUID. Never accept a user ID from the client.
-    user_id = str(user["id"])
-    if not re.fullmatch(r"[0-9a-fA-F-]{36}", user_id):
-        raise ValueError("Invalid authenticated user ID.")
-    root = USERS_DIR / user_id
-    svg_dir = root / "svg"
-    svg_dir.mkdir(parents=True, exist_ok=True)
-    return root, svg_dir, root / "history.json"
-
-
-def load_history(history_file):
-    try:
-        data = json.loads(history_file.read_text(encoding="utf-8"))
+        data = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
         return data if isinstance(data, list) else []
     except (OSError, ValueError, TypeError):
         return []
 
 
-def save_history(history_file, items):
-    history_file.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+def save_history(items):
+    HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    HISTORY_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def hex_color(rgb):
@@ -220,28 +162,12 @@ button:disabled{opacity:.5}
 <body>
 <header>
  <div class="row">
-  <div><h2>DIY JUNKIE GRAPHIC STUDIO</h2><p>IMAGE TO SVG VECTOR CONVERTER · MULTI-USER CLOUD</p></div>
+  <div><h2>DIY JUNKIE GRAPHIC STUDIO</h2><p>IMAGE TO SVG VECTOR CONVERTER · READY TO USE</p></div>
   <nav class="toolNav"><a href="/static/cropper.html">PRINT CROPPER</a></nav>
-  <div id="account" class="small">Signed out</div>
  </div>
 </header>
 <main>
-<section class="panel" id="authPanel">
- <h3>Account Access</h3>
- <div id="authForms" class="authGrid">
-  <div>
-   <label>Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
-   <label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters">
-   <button id="loginBtn">SIGN IN</button>
-   <button id="signupBtn" class="secondary">CREATE ACCOUNT</button>
-  </div>
-  <div><p class="small">Each account has its own project history and SVG files. Sign in to use the studio.</p></div>
- </div>
- <div id="signedIn" class="hidden row"><span id="signedEmail"></span><button id="logoutBtn" class="secondary" style="width:auto">SIGN OUT</button></div>
- <p id="authStatus"></p>
-</section>
-
-<div id="studio" class="hidden">
+<div id="studio">
  <div class="studioTabs">
   <button type="button" class="studioTab active" id="vectorTabBtn" onclick="switchStudioTab('vector')">IMAGE TO SVG</button>
   <button type="button" class="studioTab" id="logoTabBtn" onclick="switchStudioTab('logo')">LOGO SMOOTH & TRANSPARENT PNG</button>
@@ -305,82 +231,7 @@ function switchStudioTab(which){
  vector.classList.toggle('hidden',which!=='vector');logo.classList.toggle('hidden',which!=='logo');
  vb.classList.toggle('active',which==='vector');lb.classList.toggle('active',which==='logo');
 }
-let currentFile=null, currentId=null, accessToken=null, refreshToken=null;
-const $=id=>document.getElementById(id);
-const setAuthStatus=message=>$("authStatus").textContent=message;
-
-function showSignedIn(user){
- $("authForms").classList.add("hidden"); $("signedIn").classList.remove("hidden");
- $("studio").classList.remove("hidden"); $("account").textContent=user.email||"Signed in";
- $("signedEmail").textContent=user.email||"Account connected";
- $("authPanel").classList.remove("hidden");
- loadHistory();
-}
-function showSignedOut(){
- accessToken=null; refreshToken=null;
- sessionStorage.removeItem("jj_access"); sessionStorage.removeItem("jj_refresh");
- $("authForms").classList.remove("hidden"); $("signedIn").classList.add("hidden");
- $("studio").classList.add("hidden"); $("account").textContent="Signed out";
- $("history").textContent="Sign in to view your projects.";
-}
-function saveSession(data){
- accessToken=data.access_token; refreshToken=data.refresh_token;
- if(accessToken)sessionStorage.setItem("jj_access",accessToken);
- if(refreshToken)sessionStorage.setItem("jj_refresh",refreshToken);
-}
-async function authPost(path,payload){
- const response=await fetch("/auth/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
- const data=await response.json();
- if(!response.ok)throw new Error(data.error||"Authentication failed");
- return data;
-}
-async function refreshSession(){
- if(!refreshToken)return false;
- try{
-  const data=await authPost("refresh",{refresh_token:refreshToken});
-  saveSession(data); return true;
- }catch(e){showSignedOut();return false;}
-}
-async function apiFetch(url,options={},retry=true){
- options.headers=options.headers||{};
- if(accessToken)options.headers.Authorization="Bearer "+accessToken;
- let response=await fetch(url,options);
- if(response.status===401 && retry && await refreshSession()){
-  options.headers.Authorization="Bearer "+accessToken;
-  response=await fetch(url,options);
- }
- return response;
-}
-async function verifySession(){
- accessToken=sessionStorage.getItem("jj_access");
- refreshToken=sessionStorage.getItem("jj_refresh");
- if(!accessToken){showSignedOut();return;}
- try{
-  const response=await apiFetch("/auth/me");
-  if(!response.ok)throw new Error("Session expired");
-  showSignedIn(await response.json());
- }catch(e){showSignedOut();}
-}
-$("loginBtn").onclick=async()=>{
- try{
-  const data=await authPost("login",{email:$("email").value.trim(),password:$("password").value});
-  if(!data.access_token)throw new Error("Sign-in did not return a session. Check email confirmation settings.");
-  saveSession(data); setAuthStatus(""); showSignedIn(data.user||{email:$("email").value.trim()});
- }catch(e){setAuthStatus(e.message);}
-};
-$("signupBtn").onclick=async()=>{
- try{
-  const email=$("email").value.trim(), password=$("password").value;
-  if(password.length<8)throw new Error("Use a password with at least 8 characters.");
-  const data=await authPost("signup",{email,password});
-  if(data.access_token){saveSession(data);showSignedIn(data.user||{email});setAuthStatus("Account created.");}
-  else setAuthStatus("Account created. Check your email to confirm, then sign in.");
- }catch(e){setAuthStatus(e.message);}
-};
-$("logoutBtn").onclick=async()=>{
- try{await apiFetch("/auth/logout",{method:"POST"});}catch(e){}
- showSignedOut();setAuthStatus("Signed out.");
-};
+let currentFile=null, currentId=null;
 $("colors").oninput=()=> $("colorVal").textContent=$("colors").value;
 $("file").onchange=e=>{
  const file=e.target.files[0]; if(!file)return;
@@ -461,7 +312,7 @@ function setLogoPreviewBg(mode){const box=document.getElementById('logoPreviewBo
 document.getElementById('logoDownloadBtn').addEventListener('click',function(){if(!logoHasImage)return;const a=document.createElement('a');a.download='Hein-Htet-Logo-Transparent-Smooth.png';a.href=logoCanvas.toDataURL('image/png');a.click();document.getElementById('logoStatus').textContent='Transparent PNG saved.';});
 document.getElementById('logoResetBtn').addEventListener('click',function(){document.getElementById('logoImageLoader').value='';buildDefaultLogo();document.getElementById('logoStatus').textContent='Default Hein Htet logo restored.';});
 window.addEventListener('load',buildDefaultLogo);
-verifySession();
+
 </script>
 </body>
 </html>
@@ -473,73 +324,7 @@ def index():
     return render_template_string(HTML)
 
 
-@app.route("/auth/signup", methods=["POST"])
-def auth_signup():
-    try:
-        data = request.get_json(silent=True) or {}
-        email = str(data.get("email", "")).strip()
-        password = str(data.get("password", ""))
-        if not email or len(password) < 8:
-            return jsonify(error="Enter a valid email and a password with at least 8 characters."), 400
-        result = supabase_request("signup", method="POST", payload={"email": email, "password": password})
-        return jsonify(result)
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 400
-    except Exception as exc:
-        return jsonify(error=str(exc)), 503
-
-
-@app.route("/auth/login", methods=["POST"])
-def auth_login():
-    try:
-        data = request.get_json(silent=True) or {}
-        email = str(data.get("email", "")).strip()
-        password = str(data.get("password", ""))
-        if not email or not password:
-            return jsonify(error="Email and password are required."), 400
-        result = supabase_request("token?grant_type=password", method="POST", payload={"email": email, "password": password})
-        return jsonify(result)
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 401
-    except Exception as exc:
-        return jsonify(error=str(exc)), 503
-
-
-@app.route("/auth/refresh", methods=["POST"])
-def auth_refresh():
-    try:
-        data = request.get_json(silent=True) or {}
-        refresh_token = str(data.get("refresh_token", "")).strip()
-        if not refresh_token:
-            return jsonify(error="Refresh token is required."), 400
-        result = supabase_request("token?grant_type=refresh_token", method="POST", payload={"refresh_token": refresh_token})
-        return jsonify(result)
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 401
-    except Exception as exc:
-        return jsonify(error=str(exc)), 503
-
-
-@app.route("/auth/me")
-@login_required
-def auth_me():
-    user = g.current_user
-    return jsonify(id=user.get("id"), email=user.get("email"))
-
-
-@app.route("/auth/logout", methods=["POST"])
-@login_required
-def auth_logout():
-    try:
-        token = request.headers.get("Authorization", "")[7:]
-        supabase_request("logout", method="POST", access_token=token)
-    except Exception:
-        pass
-    return jsonify(ok=True)
-
-
 @app.route("/convert", methods=["POST"])
-@login_required
 def convert():
     try:
         file = request.files.get("image")
@@ -559,12 +344,13 @@ def convert():
             request.form.get("mode", "color"),
         )
 
-        _, svg_dir, history_file = user_storage(g.current_user)
+        svg_dir = SVG_DIR
+        history_file = HISTORY_FILE
         project_id = uuid.uuid4().hex
         svg_path = svg_dir / f"{project_id}.svg"
         svg_path.write_text(svg, encoding="utf-8")
 
-        history = load_history(history_file)
+        history = load_history()
         history.insert(0, {
             "id": project_id,
             "name": Path(file.filename).name,
@@ -572,7 +358,7 @@ def convert():
             "colors": used_colors,
             "size": size,
         })
-        save_history(history_file, history[:100])
+        save_history(history[:100])
 
         return jsonify(id=project_id, svg=svg, colors=used_colors, bytes=len(svg.encode("utf-8")))
     except (ValueError, OSError) as exc:
@@ -583,11 +369,10 @@ def convert():
 
 
 @app.route("/download/<project_id>")
-@login_required
 def download_svg(project_id):
     if not re.fullmatch(r"[0-9a-f]{32}", project_id):
         return jsonify(error="SVG not found."), 404
-    _, svg_dir, _ = user_storage(g.current_user)
+    svg_dir = SVG_DIR
     path = svg_dir / f"{project_id}.svg"
     if not path.is_file():
         return jsonify(error="SVG not found."), 404
@@ -595,16 +380,13 @@ def download_svg(project_id):
 
 
 @app.route("/png/<project_id>")
-@login_required
 def download_png(project_id):
     return jsonify(error="PNG export is not implemented yet. Download the SVG and export it from a vector editor."), 501
 
 
 @app.route("/history")
-@login_required
 def history():
-    _, _, history_file = user_storage(g.current_user)
-    return jsonify(load_history(history_file))
+    return jsonify(load_history())
 
 
 @app.errorhandler(413)
