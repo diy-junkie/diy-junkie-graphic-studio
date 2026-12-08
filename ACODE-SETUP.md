@@ -1,7 +1,7 @@
 # DIY JUNKIE Graphic Studio — Acode Setup
 
 ## What this app is
-The print cropper is a standalone PWA (Progressive Web App). It runs as a web app on Android and can be installed from a supported browser when served over HTTPS or localhost. It is not a compiled APK.
+The project contains two connected tools in one Flask web app: **SVG Vector Studio** (account sign-in, image-to-SVG conversion and per-user project history) and **Print Cropper** (print sizing, crop positioning, DPI selection and PNG export). The cropper is also available as a standalone PWA page. This is not a compiled APK.
 
 ## Open and edit in Acode
 1. Download or clone this repository into a folder on your phone.
@@ -11,14 +11,13 @@ The print cropper is a standalone PWA (Progressive Web App). It runs as a web ap
 5. Offline cache: `static/sw.js`.
 6. App icon: `static/app-icon.svg`.
 
-## Run locally
-Use Acode's local preview/server if it serves the project on localhost. Open:
-`/static/cropper.html`
+## Run the combined app locally
+Install the Python packages from `requirements.txt`, configure `SUPABASE_URL` and `SUPABASE_ANON_KEY`, then run `python svg.py` in a Python terminal. Open `http://127.0.0.1:5000` for SVG Vector Studio. Use the **PRINT CROPPER** link to open the cropper. The cropper page is also directly available at `http://127.0.0.1:5000/static/cropper.html`.
 
-If Acode's file preview uses a `file://` URL, the cropper itself can still open, but PWA installation and service-worker offline caching will not work from that URL. Use localhost or the deployed HTTPS URL for installation.
+Acode can edit all project files. A static `file://` preview can open the cropper alone, but it cannot run the Flask authentication/conversion backend or provide the combined app. Use a Python environment/server or the deployed HTTPS app for both tools.
 
 ## Install on Android
-1. Open the deployed HTTPS cropper URL in Chrome.
+1. Open the deployed HTTPS app URL in Chrome. The root page opens SVG Vector Studio; choose **PRINT CROPPER** to open the cropper.
 2. Wait for the page to load, then open Chrome's menu.
 3. Choose **Install app** or **Add to Home screen** if offered.
 4. Launch it from the Home Screen.
