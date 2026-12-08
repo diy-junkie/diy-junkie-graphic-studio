@@ -143,9 +143,13 @@ button:disabled{opacity:.5}
 .historyItem{padding:10px;border-bottom:1px solid #475569;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .historyItem button{width:auto;margin:0;padding:8px}
 .authGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
-.studioTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.studioTab{width:auto;margin:0;padding:11px 16px;background:#334155;border:1px solid #475569;color:#cbd5e1}
-.studioTab.active{background:#2563eb;color:#fff;border-color:#3b82f6}
+.studioTabs{display:flex;flex-wrap:nowrap;gap:9px;overflow-x:auto;overflow-y:hidden;margin:0 0 16px;padding:4px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.studioTabs::-webkit-scrollbar{display:none}
+.studioTab{width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;margin:0;padding:12px 16px;background:#1e293b;border:1px solid #475569;border-radius:10px;color:#cbd5e1;font-size:13px;font-weight:700;transition:background .18s,border-color .18s,transform .18s;min-height:46px}
+.studioTab:active{transform:scale(.98)}
+.studioTab.active{background:#2563eb;color:#fff;border-color:#60a5fa;box-shadow:0 5px 16px rgba(37,99,235,.22)}
+.studioTab svg{width:19px;height:19px;flex:0 0 19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:520px){.studioTab{padding:11px 13px;font-size:12px}}
 .toolPane.hidden{display:none!important}
 .logoPreview{min-height:300px;border:1px solid #475569;border-radius:10px;padding:12px;display:flex;align-items:center;justify-content:center;overflow:auto}
 .logoPreview canvas{max-width:100%;height:auto;max-height:620px;object-fit:contain}
@@ -164,9 +168,9 @@ button:disabled{opacity:.5}
 </header>
 <main>
 <div id="studio">
- <div class="studioTabs">
-  <button type="button" class="studioTab active" id="vectorTabBtn" onclick="switchStudioTab('vector')">IMAGE TO SVG</button>
-  <button type="button" class="studioTab" id="logoTabBtn" onclick="switchStudioTab('logo')">LOGO SMOOTH & TRANSPARENT PNG</button>
+ <div class="studioTabs" role="tablist" aria-label="Graphic tools">
+  <button type="button" class="studioTab active" role="tab" aria-selected="true" id="vectorTabBtn" onclick="switchStudioTab('vector')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="m7 16 3-4 2 2 3-5 2 7"/></svg><span>IMAGE TO SVG</span></button>
+  <button type="button" class="studioTab" role="tab" aria-selected="false" id="logoTabBtn" onclick="switchStudioTab('logo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><path d="m7 15 3-3 2 2 5-5M8 8h.01"/></svg><span>LOGO SMOOTH & TRANSPARENT PNG</span></button>
  </div>
  <div id="vectorTab" class="toolPane">
  <div class="panel">
@@ -225,7 +229,7 @@ function switchStudioTab(which){
  const vector=document.getElementById('vectorTab'),logo=document.getElementById('logoTab');
  const vb=document.getElementById('vectorTabBtn'),lb=document.getElementById('logoTabBtn');
  vector.classList.toggle('hidden',which!=='vector');logo.classList.toggle('hidden',which!=='logo');
- vb.classList.toggle('active',which==='vector');lb.classList.toggle('active',which==='logo');
+ vb.classList.toggle('active',which==='vector');lb.classList.toggle('active',which==='logo');vb.setAttribute('aria-selected',String(which==='vector'));lb.setAttribute('aria-selected',String(which==='logo'));
 }
 let currentFile=null, currentId=null;
 $("colors").oninput=()=> $("colorVal").textContent=$("colors").value;
