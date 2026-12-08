@@ -342,6 +342,7 @@ def convert():
 
         svg_dir = SVG_DIR
         history_file = HISTORY_FILE
+        svg_dir.mkdir(parents=True, exist_ok=True)
         project_id = uuid.uuid4().hex
         svg_path = svg_dir / f"{project_id}.svg"
         svg_path.write_text(svg, encoding="utf-8")
