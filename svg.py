@@ -205,6 +205,14 @@ button:disabled{opacity:.5}
 .historyItem{padding:10px;border-bottom:1px solid #475569;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .historyItem button{width:auto;margin:0;padding:8px}
 .authGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.studioTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.studioTab{width:auto;margin:0;padding:11px 16px;background:#334155;border:1px solid #475569;color:#cbd5e1}
+.studioTab.active{background:#2563eb;color:#fff;border-color:#3b82f6}
+.toolPane.hidden{display:none!important}
+.logoPreview{min-height:300px;border:1px solid #475569;border-radius:10px;padding:12px;display:flex;align-items:center;justify-content:center;overflow:auto}
+.logoPreview canvas{max-width:100%;height:auto;max-height:620px;object-fit:contain}
+.logoChecker{background-color:#fff;background-image:linear-gradient(45deg,#e2e8f0 25%,transparent 25%),linear-gradient(-45deg,#e2e8f0 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e2e8f0 75%),linear-gradient(-45deg,transparent 75%,#e2e8f0 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+.logoCheckerDark{background-color:#1e293b;background-image:linear-gradient(45deg,#0f172a 25%,transparent 25%),linear-gradient(-45deg,#0f172a 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#0f172a 75%),linear-gradient(-45deg,transparent 75%,#0f172a 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
 .hidden{display:none!important}
 #authStatus{color:#fbbf24;white-space:pre-wrap}
 </style>
@@ -234,6 +242,11 @@ button:disabled{opacity:.5}
 </section>
 
 <div id="studio" class="hidden">
+ <div class="studioTabs">
+  <button type="button" class="studioTab active" id="vectorTabBtn" onclick="switchStudioTab('vector')">IMAGE TO SVG</button>
+  <button type="button" class="studioTab" id="logoTabBtn" onclick="switchStudioTab('logo')">LOGO SMOOTH & TRANSPARENT PNG</button>
+ </div>
+ <div id="vectorTab" class="toolPane">
  <div class="panel">
   <h3>01 / Import Image</h3>
   <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/bmp">
@@ -263,9 +276,35 @@ button:disabled{opacity:.5}
  <div class="panel">
   <h3>03 / My Project History</h3><div id="history"><span class="small">Loading...</span></div>
  </div>
+ </div>
+ <section id="logoTab" class="toolPane hidden">
+  <div class="panel">
+   <h3>HEIN HTET / LOGO SMOOTH & TRANSPARENT PNG</h3>
+   <p class="small">Logo အနားသတ်ချောမွေ့စေပြီး နောက်ခံအကြည် PNG အဖြစ် သိမ်းနိုင်သည်။</p>
+   <label>ပုံအသစ်ရွေးရန်</label><input type="file" id="logoImageLoader" accept="image/png,image/jpeg,image/webp,image/bmp">
+   <div class="grid">
+    <div><label>Smooth: <span id="logoSmoothVal">2.0 px</span></label><input id="logoSmoothSlider" type="range" min="0" max="5" step="0.2" value="2"></div>
+    <div><label>Sharp: <span id="logoSharpVal">85%</span></label><input id="logoSharpSlider" type="range" min="50" max="100" value="85"></div>
+    <div><label>Preview Background</label><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+     <button type="button" class="secondary" onclick="setLogoPreviewBg('light')">အကြည် (လင်း)</button>
+     <button type="button" class="secondary" onclick="setLogoPreviewBg('dark')">အကြည် (မှောင်)</button>
+     <button type="button" class="secondary" onclick="setLogoPreviewBg('white')">အဖြူခံ</button>
+    </div></div>
+   </div>
+   <div class="logoPreview logoChecker" id="logoPreviewBox"><canvas id="logoOutputCanvas"></canvas></div>
+   <div class="grid"><button type="button" class="download" id="logoDownloadBtn">TRANSPARENT PNG DOWNLOAD</button><button type="button" class="secondary" id="logoResetBtn">DEFAULT HEIN HTET LOGO</button></div>
+   <div class="small" id="logoStatus">Default Hein Htet logo loaded.</div>
+  </div>
+ </section>
 </div>
 </main>
 <script>
+function switchStudioTab(which){
+ const vector=document.getElementById('vectorTab'),logo=document.getElementById('logoTab');
+ const vb=document.getElementById('vectorTabBtn'),lb=document.getElementById('logoTabBtn');
+ vector.classList.toggle('hidden',which!=='vector');logo.classList.toggle('hidden',which!=='logo');
+ vb.classList.toggle('active',which==='vector');lb.classList.toggle('active',which==='logo');
+}
 let currentFile=null, currentId=null, accessToken=null, refreshToken=null;
 const $=id=>document.getElementById(id);
 const setAuthStatus=message=>$("authStatus").textContent=message;
@@ -388,6 +427,40 @@ async function loadHistory(){
   });
  }catch(e){$("history").textContent=e.message;}
 }
+
+/* Isolated logo smoothing and transparent PNG tool */
+const logoCanvas=document.getElementById('logoOutputCanvas'),logoCtx=logoCanvas.getContext('2d');
+const logoSource=document.createElement('canvas'),logoSourceCtx=logoSource.getContext('2d');let logoHasImage=false;
+function logoRoundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();}
+function buildDefaultLogo(){
+ logoSource.width=1600;logoSource.height=720;const c=logoSourceCtx;c.clearRect(0,0,1600,720);
+ c.save();c.translate(230,370);c.rotate(11.5*Math.PI/180);c.strokeStyle='#0d3166';c.lineWidth=34;c.lineJoin='round';logoRoundRect(c,-150,-265,300,530,48);c.stroke();
+ c.fillStyle='#0d3166';logoRoundRect(c,-42,-218,84,18,9);c.fill();
+ c.beginPath();c.moveTo(-25,-125);c.lineTo(85,-125);c.lineTo(-10,-5);c.lineTo(65,-5);c.lineTo(-25,70);c.lineTo(-105,0);c.closePath();c.fill();
+ c.beginPath();c.moveTo(25,-5);c.lineTo(105,65);c.lineTo(25,145);c.lineTo(-85,145);c.lineTo(10,25);c.closePath();c.fill();c.restore();
+ c.save();c.translate(525,165);c.rotate(8*Math.PI/180);c.fillStyle='#f58220';logoRoundRect(c,-36,-36,72,72,14);c.fill();c.restore();
+ c.save();c.translate(595,222);c.rotate(8*Math.PI/180);logoRoundRect(c,-23,-23,46,46,10);c.fill();c.restore();
+ c.fillStyle='#0d3166';c.textBaseline='middle';c.font='700 205px "Noto Sans Myanmar",sans-serif';c.fillText('ဟိန်းထက်',535,390);
+ c.font='600 50px "Noto Sans Myanmar",sans-serif';c.fillText('မိုဘိုင်းဖုန်း ပြုပြင်ရေးနှင့် ဝန်ဆောင်မှု',540,575);logoHasImage=true;processLogo();
+}
+function processLogo(){
+ if(!logoHasImage)return;const smooth=+document.getElementById('logoSmoothSlider').value,sharp=+document.getElementById('logoSharpSlider').value;
+ document.getElementById('logoSmoothVal').textContent=smooth.toFixed(1)+' px';document.getElementById('logoSharpVal').textContent=sharp+'%';
+ const w=logoSource.width,h=logoSource.height;logoCanvas.width=w;logoCanvas.height=h;logoCtx.clearRect(0,0,w,h);
+ logoCtx.save();if(smooth>0)logoCtx.filter='blur('+smooth+'px)';logoCtx.drawImage(logoSource,0,0);logoCtx.restore();
+ if(smooth>0){const im=logoCtx.getImageData(0,0,w,h),d=im.data,steep=2+((sharp-50)/50)*8;for(let i=0;i<d.length;i+=4){const alpha=d[i+3]/255;if(alpha>0&&alpha<1){let na=(alpha-.5)*steep+.5;d[i+3]=Math.round(Math.max(0,Math.min(1,na))*255);}}logoCtx.putImageData(im,0,0);}
+}
+document.getElementById('logoSmoothSlider').addEventListener('input',processLogo);
+document.getElementById('logoSharpSlider').addEventListener('input',processLogo);
+document.getElementById('logoImageLoader').addEventListener('change',function(e){
+ const file=e.target.files&&e.target.files[0];if(!file)return;const reader=new FileReader();
+ reader.onload=function(ev){const img=new Image();img.onload=function(){const scale=img.width<1200?2:1;logoSource.width=img.width*scale;logoSource.height=img.height*scale;logoSourceCtx.clearRect(0,0,logoSource.width,logoSource.height);logoSourceCtx.imageSmoothingEnabled=true;logoSourceCtx.imageSmoothingQuality='high';logoSourceCtx.drawImage(img,0,0,logoSource.width,logoSource.height);
+ const im=logoSourceCtx.getImageData(0,0,logoSource.width,logoSource.height),d=im.data;for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],a=d[i+3];if(a&&((r<12&&g<18&&b<30)||(r>240&&g>240&&b>240)))d[i+3]=0;}logoSourceCtx.putImageData(im,0,0);logoHasImage=true;processLogo();document.getElementById('logoStatus').textContent='Image loaded. Transparent background and smoothing applied.';};img.src=ev.target.result;};reader.readAsDataURL(file);
+});
+function setLogoPreviewBg(mode){const box=document.getElementById('logoPreviewBox');box.classList.remove('logoChecker','logoCheckerDark');box.style.background='';if(mode==='light')box.classList.add('logoChecker');else if(mode==='dark')box.classList.add('logoCheckerDark');else box.style.background='#fff';}
+document.getElementById('logoDownloadBtn').addEventListener('click',function(){if(!logoHasImage)return;const a=document.createElement('a');a.download='Hein-Htet-Logo-Transparent-Smooth.png';a.href=logoCanvas.toDataURL('image/png');a.click();document.getElementById('logoStatus').textContent='Transparent PNG saved.';});
+document.getElementById('logoResetBtn').addEventListener('click',function(){document.getElementById('logoImageLoader').value='';buildDefaultLogo();document.getElementById('logoStatus').textContent='Default Hein Htet logo restored.';});
+window.addEventListener('load',buildDefaultLogo);
 verifySession();
 </script>
 </body>
