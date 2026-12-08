@@ -14,29 +14,26 @@ class GraphicStudioRouteTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
 
-        users_dir = Path(self.temp_dir.name) / "users"
-        users_dir.mkdir(parents=True, exist_ok=True)
-        self.users_dir_patch = patch.object(svg, "USERS_DIR", users_dir)
-        self.users_dir_patch.start()
-        self.addCleanup(self.users_dir_patch.stop)
-
-        self.user = {
-            "id": "12345678-1234-1234-1234-123456789abc",
-            "email": "test@example.com",
-        }
-        self.auth_patch = patch.object(svg, "current_user", return_value=self.user)
-        self.auth_patch.start()
-        self.addCleanup(self.auth_patch.stop)
+        data_dir = Path(self.temp_dir.name)
+        self.svg_dir_patch = patch.object(svg, "SVG_DIR", data_dir / "svg")
+        self.history_patch = patch.object(svg, "HISTORY_FILE", data_dir / "history.json")
+        self.svg_dir_patch.start()
+        self.history_patch.start()
+        self.addCleanup(self.svg_dir_patch.stop)
+        self.addCleanup(self.history_patch.stop)
 
         svg.app.config.update(TESTING=True)
         self.client = svg.app.test_client()
 
-    def test_protected_history_requires_authentication(self):
-        with patch.object(svg, "current_user", return_value=None):
-            response = self.client.get("/history")
-        self.assertEqual(response.status_code, 401)
+    def test_studio_opens_without_login(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        page = response.get_data(as_text=True)
+        self.assertIn('id="studio"', page)
+        self.assertNotIn("Account Access", page)
+        self.assertNotIn("SIGN IN", page)
 
-    def test_convert_history_and_download(self):
+    def test_convert_history_and_download_without_login(self):
         image_buffer = io.BytesIO()
         Image.new("RGB", (8, 8), (20, 80, 160)).save(image_buffer, format="PNG")
         image_buffer.seek(0)
