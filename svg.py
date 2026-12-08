@@ -1,4 +1,4 @@
-import colorsys
+
 import json
 import math
 import os
@@ -6,14 +6,14 @@ import re
 import uuid
 from collections import Counter
 from datetime import datetime
-from functools import wraps
+
 from io import BytesIO
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
-from flask import Flask, g, jsonify, render_template_string, request, send_file
+
+
+
+from flask import Flask, jsonify, render_template_string, request, send_file
 from PIL import Image, ImageOps
 
 app = Flask(__name__)
@@ -21,7 +21,7 @@ app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(BASE_DIR / "junkie_graphic_data"))).expanduser().resolve()
-USERS_DIR = DATA_DIR / "users"
+
 USERS_DIR.mkdir(parents=True, exist_ok=True)
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
