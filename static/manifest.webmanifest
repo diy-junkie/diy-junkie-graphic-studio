@@ -1,0 +1,19 @@
+{
+  "name": "DIY JUNKIE Print Cropper",
+  "short_name": "JUNKIE Cropper",
+  "description": "Print-size image cropper and PNG exporter",
+  "start_url": "./cropper.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#081426",
+  "theme_color": "#071e42",
+  "icons": [
+    {
+      "src": "./app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
