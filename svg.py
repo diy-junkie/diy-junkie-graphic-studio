@@ -186,6 +186,7 @@ header p{color:#94a3b8;font-size:13px}
 main{max-width:1100px;margin:auto;padding:16px}
 .panel{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin-bottom:16px}
 h3{margin-top:0;color:#93c5fd}
+.toolNav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.toolNav a{display:inline-block;padding:9px 12px;border:1px solid #3b82f6;border-radius:8px;color:#bfdbfe;text-decoration:none;font-size:12px;font-weight:bold}.toolNav a:hover{background:#1d4ed8;color:#fff}
 label{display:block;margin:13px 0 6px;font-size:14px}
 input,select,button{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white}
 input[type=range]{padding:0}
@@ -212,6 +213,7 @@ button:disabled{opacity:.5}
 <header>
  <div class="row">
   <div><h2>DIY JUNKIE GRAPHIC STUDIO</h2><p>IMAGE TO SVG VECTOR CONVERTER · MULTI-USER CLOUD</p></div>
+  <nav class="toolNav"><a href="/static/cropper.html">PRINT CROPPER</a></nav>
   <div id="account" class="small">Signed out</div>
  </div>
 </header>
