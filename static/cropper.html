@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#071e42">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 <title>DIY JUNKIE · Print Cropper</title>
 <style>
 :root{color-scheme:dark;--bg:#081426;--panel:#10223d;--line:#29415f;--blue:#2463a5;--orange:#f47b14;--muted:#a9bad0}
@@ -72,6 +74,9 @@ canvas{display:block;max-width:100%;height:auto;touch-action:none;cursor:grab}ca
 </section>
 </main>
 <script>
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+ window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(err => console.warn("Offline setup unavailable:", err)));
+}
 (()=>{
 const $=id=>document.getElementById(id);
 const preview=$("preview"),ctx=preview.getContext("2d");
