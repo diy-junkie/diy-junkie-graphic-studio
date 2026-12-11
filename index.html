@@ -69,19 +69,21 @@ button:disabled{opacity:.5}
   <p class="small">Supported: PNG / JPG / JPEG / WEBP / BMP · Max 20 MB</p>
   <div class="grid">
    <div><label>Original Image</label><div class="preview"><img id="original" style="display:none"></div></div>
-   <div><label>Vector Preview</label><div class="preview" id="svgPreview">SVG Preview</div></div>
+   <div><label>Vector Preview</label><div class="preview" id="svgPreview">LaserGRBL Engraving Preview</div></div>
   </div>
  </div>
  <div class="panel">
   <h3>02 / Vector Settings</h3>
   <div class="grid">
    <div>
-    <label>Color Count: <span id="colorVal">8</span></label><input type="range" id="colors" min="2" max="24" value="8">
-    <label>Image Width (px)</label><input type="number" id="width" min="32" max="1200" value="500">
+    <label>SVG Physical Width (mm)</label><input type="number" id="physicalWidth" min="5" max="500" value="100">
+    <label>Image Resolution (px)</label><input type="number" id="width" min="32" max="2000" value="1000">
+    <label>Black / White Threshold: <span id="thresholdVal">128</span></label><input type="range" id="threshold" min="0" max="255" value="128">
    </div>
    <div>
-    <label>Background</label><select id="background"><option value="white">White</option><option value="transparent">Transparent</option><option value="black">Black</option></select>
-    <label>Color Mode</label><select id="mode"><option value="color">Full Color</option><option value="gray">Grayscale</option><option value="mono">Black & White</option></select>
+    <label>Engraving Background</label><select id="background"><option value="transparent">Transparent (Recommended)</option><option value="white">White</option></select>
+    <label>SVG Mode</label><select id="mode"><option value="mono" selected>Black & White Engraving</option><option value="gray">Grayscale Preview</option></select>
+    <p class="small">LaserGRBL အတွက် အနက်ရောင် engraving area ကိုသာ SVG path အဖြစ် ထုတ်ပေးသည်။</p>
    </div>
   </div>
   <button id="convert">CONVERT TO SVG</button>
@@ -124,7 +126,7 @@ function switchStudioTab(which){
 
 const $ = id => document.getElementById(id);
 let currentFile=null, currentSvg="", originalUrl=null;
-$("colors").oninput=()=> $("colorVal").textContent=$("colors").value;
+$("threshold").oninput=()=> $("thresholdVal").textContent=$("threshold").value;
 $("file").onchange=e=>{
  const file=e.target.files[0]; if(!file)return;
  if(file.size>20*1024*1024){$("status").textContent="Image exceeds the 20 MB limit.";e.target.value="";return;}
@@ -151,36 +153,29 @@ function makePalette(data,count,mode){
 }
 function colorDistance(a,b){return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;}
 function convertImageToSvg(img){
- const maxW=Math.max(32,Math.min(1200,parseInt($("width").value,10)||500));
- const scale=maxW/img.naturalWidth,w=maxW,h=Math.max(1,Math.round(img.naturalHeight*scale));
+ const pixelWidth=Math.max(32,Math.min(2000,parseInt($("width").value,10)||1000));
+ const physicalWidth=Math.max(5,Math.min(500,parseFloat($("physicalWidth").value)||100));
+ const scale=pixelWidth/img.naturalWidth,w=pixelWidth,h=Math.max(1,Math.round(img.naturalHeight*scale));
  const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext("2d",{willReadFrequently:true});
- ctx.clearRect(0,0,w,h);
- const bg=$("background").value;
- if(bg!=="transparent"){ctx.fillStyle=bg==="black"?"#000":"#fff";ctx.fillRect(0,0,w,h);}
- ctx.drawImage(img,0,0,w,h);
+ ctx.clearRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
  const pixels=ctx.getImageData(0,0,w,h).data;
- const mode=$("mode").value,count=Math.max(2,Math.min(24,parseInt($("colors").value,10)||8));
- const palette=makePalette(pixels,count,mode);
- if(!palette.length)throw new Error("No visible pixels found.");
- const paths=palette.map(()=>[]);
+ const threshold=Math.max(0,Math.min(255,parseInt($("threshold").value,10)||128));
+ const bg=$("background").value,commands=[];
  for(let y=0;y<h;y++){
-  let active=-1,startX=0;
-  for(let x=0;x<w;x++){
-   const i=(y*w+x)*4;
-   if(pixels[i+3]<16){if(active>=0){paths[active].push("M"+startX+","+y+"H"+x+"V"+(y+1)+"H"+startX+"Z");active=-1;}continue;}
-   let rgb=[pixels[i],pixels[i+1],pixels[i+2]];
-   if(mode==="gray"||mode==="mono"){const v=Math.round(.299*rgb[0]+.587*rgb[1]+.114*rgb[2]);rgb=[v,v,v];}
-   if(mode==="mono"){const v=rgb[0]>128?255:0;rgb=[v,v,v];}
-   let best=0,bestD=Infinity;
-   for(let k=0;k<palette.length;k++){const d=colorDistance(rgb,palette[k]);if(d<bestD){bestD=d;best=k;}}
-   if(best!==active){if(active>=0)paths[active].push("M"+startX+","+y+"H"+x+"V"+(y+1)+"H"+startX+"Z");active=best;startX=x;}
+  let startX=-1;
+  for(let x=0;x<=w;x++){
+   let dark=false;
+   if(x<w){const i=(y*w+x)*4,a=pixels[i+3],lum=.299*pixels[i]+.587*pixels[i+1]+.114*pixels[i+2];dark=a>16&&lum<threshold;}
+   if(dark&&startX<0)startX=x;
+   if(!dark&&startX>=0){commands.push("M"+startX+" "+y+"h"+(x-startX)+"v1h-"+(x-startX)+"z");startX=-1;}
   }
-  if(active>=0)paths[active].push("M"+startX+","+y+"H"+w+"V"+(y+1)+"H"+startX+"Z");
  }
- const rect=bg==="transparent"?"":'<rect width="'+w+'" height="'+h+'" fill="'+(bg==="black"?"#000000":"#ffffff")+'"/>';
- const body=paths.map((p,i)=>p.length?'<path fill="rgb('+palette[i].join(",")+')" d="'+p.join(" ")+'"/>':"").join("");
- return '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+rect+body+'</svg>';
+ if(!commands.length)throw new Error("No dark engraving areas found. Lower the threshold or choose another image.");
+ const physicalHeight=physicalWidth*h/w;
+ const background=bg==="white"?'<rect x="0" y="0" width="'+w+'" height="'+h+'" fill="#ffffff"/>':"";
+ const path='<path d="'+commands.join("")+'" fill="#000000" fill-rule="nonzero"/>';
+ return '<?xml version="1.0" encoding="UTF-8"?>'+'<svg xmlns="http://www.w3.org/2000/svg" width="'+physicalWidth.toFixed(2)+'mm" height="'+physicalHeight.toFixed(2)+'mm" viewBox="0 0 '+w+' '+h+'">'+background+path+'</svg>';
 }
 $("convert").onclick=async()=>{
  if(!currentFile){$("status").textContent="Please select an image.";return;}
@@ -190,7 +185,7 @@ $("convert").onclick=async()=>{
   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Cannot read this image."));img.src=url;});
   currentSvg=convertImageToSvg(img);URL.revokeObjectURL(url);
   $("svgPreview").innerHTML=currentSvg;
-  $("status").textContent="Conversion successful. SVG size: "+new Blob([currentSvg]).size+" bytes. Download to save.";
+  $("status").textContent="Engraving SVG ready. SVG size: "+new Blob([currentSvg]).size+" bytes. Download to save.";
   $("download").classList.remove("hidden");$("png").classList.remove("hidden");
  }catch(e){$("status").textContent="Error: "+e.message;}
  $("convert").disabled=false;
