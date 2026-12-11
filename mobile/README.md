@@ -10,10 +10,8 @@ This folder contains a Capacitor Android shell for the existing hosted web app.
 
 ## Build a test APK
 
-1. Open the repository on GitHub.
-2. Select **Actions**.
-3. Open **Build Android APK**.
-4. Select **Run workflow**.
-5. After the run completes, download the `diy-junkie-graphic-studio-debug-apk` artifact.
+The GitHub Actions workflow builds a debug APK automatically when files under `mobile/` change, or when manually started from the Actions tab.
 
-The debug APK is for testing only. Google Play production publishing requires a properly signed release AAB, a signing key that must be kept private, and a Google Play developer account.
+After a successful run, download the `diy-junkie-graphic-studio-debug-apk` artifact and extract `app-debug.apk` from the ZIP.
+
+The debug APK is for personal testing. Google Play production publishing requires a properly signed release build and a Google Play developer account.
