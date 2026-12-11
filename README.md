@@ -1,58 +1,30 @@
 # DIY JUNKIE GRAPHIC STUDIO
 
-Flask-based image-to-SVG converter and print cropper. The studio opens directly without an account, email, password, or Supabase Auth configuration.
+Browser-only HTML graphic studio. No Python server, Flask, database, login, or cloud project storage is required.
 
-## Main features
+## Features
 
-- Image-to-SVG conversion (PNG, JPG, JPEG, WEBP, BMP; up to 20 MB).
-- Vector color count, output width, background, and color-mode controls.
-- SVG download and project history.
-- Hein Htet logo smoothing and transparent PNG export.
+- Convert PNG, JPG, JPEG, WEBP, and BMP images to SVG in the browser (up to 20 MB).
+- Adjust color count, output width, background, and color mode.
+- Download generated SVG and PNG files directly to the device.
+- Smooth logos and export transparent PNG.
 - Print Cropper at `/static/cropper.html`.
 
-## Run on Render
+## Storage
 
-No Supabase Auth environment variables are required. Deploy the repository with the existing Flask/Gunicorn start command.
+All image processing happens locally in the browser. The app does not upload images or save projects to a server or database. Download each SVG/PNG file to keep it. Project history is not synchronized between devices.
 
-The app stores generated SVG files and shared project history in:
+## Deploy on Render
 
-```text
-junkie_graphic_data/
-  svg/
-  history.json
-```
+Create or change the Render service to **Static Site**:
 
-For persistence across redeploys and restarts, attach a Render Persistent Disk and set `DATA_DIR` to its mount path, for example:
+- Repository: `diy-junkie/diy-junkie-graphic-studio`
+- Branch: `main`
+- Build Command: leave empty
+- Publish Directory: `.`
 
-```text
-/opt/render/project/src/junkie_graphic_data
-```
+Do not deploy this repository as a Python Web Service. A Static Site serves `index.html` directly.
 
-Without a persistent disk, files stored on the service filesystem may be lost when Render replaces the instance.
+## Local use
 
-## Local development
-
-Install packages:
-
-```bash
-pip install -r requirements.txt
-python svg.py
-```
-
-Open `http://127.0.0.1:5000`.
-
-## API routes
-
-| Route | Purpose |
-|---|---|
-| `GET /` | Open Graphic Studio directly |
-| `POST /convert` | Convert an uploaded image to SVG |
-| `GET /history` | List saved projects |
-| `GET /download/<project_id>` | Download an SVG |
-| `GET /png/<project_id>` | PNG export status (not implemented) |
-
-## Access and storage note
-
-Login has been removed. Anyone who can reach the app URL can use the converter, view the shared project history, and download saved SVG files. This is a shared workspace, not a private per-user account system. Do not upload confidential images.
-
-PNG export is not implemented in the server API; the Logo tool can export its canvas as a transparent PNG in the browser.
+Open `index.html` in a modern browser, or serve the repository folder with any static file server. No package installation or environment variables are needed.
