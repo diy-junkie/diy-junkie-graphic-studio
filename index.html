@@ -82,7 +82,7 @@ button:disabled{opacity:.5}
    </div>
    <div>
     <label>Engraving Background</label><select id="background"><option value="transparent">Transparent (Recommended)</option><option value="white">White</option></select>
-    <label>SVG Mode</label><select id="mode"><option value="mono" selected>Black & White Engraving</option><option value="gray">Grayscale Preview</option></select>
+    <label>Output Mode</label><input type="text" value="Black & White Engraving" readonly>
     <p class="small">LaserGRBL အတွက် အနက်ရောင် engraving area ကိုသာ SVG path အဖြစ် ထုတ်ပေးသည်။</p>
    </div>
   </div>
@@ -160,7 +160,7 @@ function convertImageToSvg(img){
  const ctx=canvas.getContext("2d",{willReadFrequently:true});
  ctx.clearRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
  const pixels=ctx.getImageData(0,0,w,h).data;
- const threshold=Math.max(0,Math.min(255,parseInt($("threshold").value,10)||128));
+ const threshold=Math.max(0,Math.min(255,Number($("threshold").value)));
  const bg=$("background").value,commands=[];
  for(let y=0;y<h;y++){
   let startX=-1;
