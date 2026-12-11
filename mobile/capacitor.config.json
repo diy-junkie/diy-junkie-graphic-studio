@@ -1,0 +1,15 @@
+{
+  "appId": "com.diyjunkie.graphicstudio",
+  "appName": "DIY Junkie Graphic Studio",
+  "webDir": "www",
+  "server": {
+    "url": "https://diy-junkie-graphic-studio-html.onrender.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "diy-junkie-graphic-studio-html.onrender.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
