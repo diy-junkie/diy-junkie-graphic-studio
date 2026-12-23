@@ -46,6 +46,8 @@ button:disabled{opacity:.5}
 .logoChecker{background-color:#fff;background-image:linear-gradient(45deg,#e2e8f0 25%,transparent 25%),linear-gradient(-45deg,#e2e8f0 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e2e8f0 75%),linear-gradient(-45deg,transparent 75%,#e2e8f0 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
 .logoCheckerDark{background-color:#1e293b;background-image:linear-gradient(45deg,#0f172a 25%,transparent 25%),linear-gradient(-45deg,#0f172a 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#0f172a 75%),linear-gradient(-45deg,transparent 75%,#0f172a 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
 .hidden{display:none!important}
+.gcodeFrame{display:block;width:100%;height:calc(100vh - 180px);min-height:650px;border:0;border-radius:12px;background:#0a0e17}
+@media(max-width:520px){.gcodeFrame{height:calc(100vh - 160px);min-height:620px}}
 #authStatus{color:#fbbf24;white-space:pre-wrap}
 </style>
 </head>
@@ -61,6 +63,7 @@ button:disabled{opacity:.5}
  <div class="studioTabs" role="tablist" aria-label="Graphic tools">
   <button type="button" class="studioTab active" role="tab" aria-selected="true" id="vectorTabBtn" onclick="switchStudioTab('vector')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="m7 16 3-4 2 2 3-5 2 7"/></svg><span>IMAGE TO SVG</span></button>
   <button type="button" class="studioTab" role="tab" aria-selected="false" id="logoTabBtn" onclick="switchStudioTab('logo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><path d="m7 15 3-3 2 2 5-5M8 8h.01"/></svg><span>LOGO SMOOTH & TRANSPARENT PNG</span></button>
+  <button type="button" class="studioTab" role="tab" aria-selected="false" id="gcodeTabBtn" onclick="switchStudioTab('gcode')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6 3 12l5 6M16 6l5 6-5 6M14 4l-4 16"/></svg><span>SVG TO G-CODE</span></button>
  </div>
  <div id="vectorTab" class="toolPane">
  <div class="panel">
@@ -114,14 +117,17 @@ button:disabled{opacity:.5}
    <div class="small" id="logoStatus">Default Hein Htet logo loaded.</div>
   </div>
  </section>
+ <section id="gcodeTab" class="toolPane hidden">
+  <iframe class="gcodeFrame" src="SVG%20to%20G-code%20Viewer%20%26%20Converter.html" title="SVG to G-code Viewer and Converter" loading="lazy" allow="clipboard-read; clipboard-write"></iframe>
+ </section>
 </div>
 </main>
 <script>
 function switchStudioTab(which){
- const vector=document.getElementById('vectorTab'),logo=document.getElementById('logoTab');
- const vb=document.getElementById('vectorTabBtn'),lb=document.getElementById('logoTabBtn');
- vector.classList.toggle('hidden',which!=='vector');logo.classList.toggle('hidden',which!=='logo');
- vb.classList.toggle('active',which==='vector');lb.classList.toggle('active',which==='logo');vb.setAttribute('aria-selected',String(which==='vector'));lb.setAttribute('aria-selected',String(which==='logo'));
+ const panes={vector:document.getElementById('vectorTab'),logo:document.getElementById('logoTab'),gcode:document.getElementById('gcodeTab')};
+ const buttons={vector:document.getElementById('vectorTabBtn'),logo:document.getElementById('logoTabBtn'),gcode:document.getElementById('gcodeTabBtn')};
+ Object.entries(panes).forEach(([key,pane])=>pane.classList.toggle('hidden',key!==which));
+ Object.entries(buttons).forEach(([key,button])=>{button.classList.toggle('active',key===which);button.setAttribute('aria-selected',String(key===which));});
 }
 
 const $ = id => document.getElementById(id);
