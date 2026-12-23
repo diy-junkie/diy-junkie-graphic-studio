@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="my" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG to G-code Viewer & Converter (မြန်မာ)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Padauk', 'Myanmar Text', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        cad: {
+                            950: '#0a0e17',
+                            900: '#0f172a',
+                            800: '#1e293b',
+                            700: '#334155',
+                            accent: '#06b6d4', // cyan-500
+                            laser: '#10b981',  // emerald-500
+                            rapid: '#f97316',  // orange-500
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Padauk:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar for dark CAD theme */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Range input styling */
+        input[type="range"] {
+            accent-color: #06b6d4;
+        }
+    </style>
+</head>
+<body class="bg-cad-950 text-slate-200 font-sans h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-cad-900 border-b border-cad-700/80 px-4 py-2.5 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                <i data-lucide="cpu" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-base sm:text-lg font-bold text-white leading-tight flex items-center gap-2">
+                    SVG <span class="text-cyan-400">→</span> G-code Studio
+                </h1>
+                <p class="text-[11px] text-slate-400">CNC, Laser နှင့် Pen Plotter Toolpath Converter</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Mobile Sidebar Toggle -->
+            <button id="toggleSidebarBtn" class="lg:hidden p-2 rounded-lg bg-cad-800 border border-cad-700 text-slate-300 hover:text-white">
+                <i data-lucide="sliders" class="w-4 h-4"></i>
+            </button>
+            <button id="convertTopBtn" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-white text-sm font-medium flex items-center gap-2 shadow-lg shadow-cyan-900/40 transition-all cursor-pointer">
+                <i data-lucide="zap" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">G-code ပြောင်းမည် (Convert)</span>
+                <span class="sm:hidden">Convert</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- Left Sidebar: Input & Settings -->
+        <aside id="sidebar" class="w-80 sm:w-96 bg-cad-900 border-r border-cad-700/80 flex flex-col overflow-hidden shrink-0 z-10 absolute lg:relative inset-y-0 left-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            
+            <!-- Tabs -->
+            <div class="grid grid-cols-2 border-b border-cad-700/80 bg-cad-950/50 text-sm font-medium shrink-0">
+                <button class="tab-btn active py-2.5 px-3 text-cyan-400 border-b-2 border-cyan-400 flex items-center justify-center gap-2" data-tab="inputTab">
+                    <i data-lucide="file-code-2" class="w-4 h-4"></i>
+                    SVG ထည့်သွင်းရန်
+                </button>
+                <button class="tab-btn py-2.5 px-3 text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-2" data-tab="settingsTab">
+                    <i data-lucide="settings-2" class="w-4 h-4"></i>
+                    ဆက်တင်များ (Settings)
+                </button>
+            </div>
+
+            <!-- Scrollable Tab Content -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-5">
+                
+                <!-- TAB 1: SVG INPUT -->
+                <div id="inputTab" class="tab-content space-y-4">
+                    
+                    <!-- File Dropzone -->
+                    <div id="dropzone" class="border-2 border-dashed border-cad-700 hover:border-cyan-500/70 rounded-xl p-5 text-center bg-cad-950/50 transition-colors cursor-pointer group">
+                        <input type="file" id="fileInput" accept=".svg" class="hidden">
+                        <div class="w-10 h-10 rounded-full bg-cad-800 group-hover:bg-cyan-500/20 text-slate-400 group-hover:text-cyan-400 mx-auto mb-2.5 flex items-center justify-center transition-colors">
+                            <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-sm font-medium text-slate-200">.svg ဖိုင်ကို ဤနေရာသို့ ဆွဲထည့်ပါ</p>
+                        <p class="text-xs text-slate-400 mt-1">သို့မဟုတ် နှိပ်၍ ဖိုင်ရွေးချယ်ပါ</p>
+                    </div>
+
+                    <!-- Built-in Samples -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">နမူနာ SVG ပုံများ (Samples)</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button class="sample-btn px-3 py-2 rounded-lg bg-cad-800 hover:bg-cad-700 border border-cad-700 text-xs font-medium text-slate-200 flex items-center gap-2 transition-colors" data-sample="gear">
+                                <i data-lucide="cog" class="w-3.5 h-3.5 text-cyan-400"></i> ဂီယာ (Gear)
+                            </button>
+                            <button class="sample-btn px-3 py-2 rounded-lg bg-cad-800 hover:bg-cad-700 border border-cad-700 text-xs font-medium text-slate-200 flex items-center gap-2 transition-colors" data-sample="star">
+                                <i data-lucide="star" class="w-3.5 h-3.5 text-amber-400"></i> ကြယ်ပွင့် (Star)
+                            </button>
+                            <button class="sample-btn px-3 py-2 rounded-lg bg-cad-800 hover:bg-cad-700 border border-cad-700 text-xs font-medium text-slate-200 flex items-center gap-2 transition-colors" data-sample="heart">
+                                <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-400"></i> အသည်းပုံ (Heart)
+                            </button>
+                            <button class="sample-btn px-3 py-2 rounded-lg bg-cad-800 hover:bg-cad-700 border border-cad-700 text-xs font-medium text-slate-200 flex items-center gap-2 transition-colors" data-sample="shapes">
+                                <i data-lucide="shapes" class="w-3.5 h-3.5 text-emerald-400"></i> အခြေခံပုံများ (Shapes)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Raw SVG XML Input -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">SVG XML ကုဒ် (Raw Code)</label>
+                            <button id="applySvgCodeBtn" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1">
+                                <i data-lucide="check" class="w-3 h-3"></i> အသုံးပြုမည်
+                            </button>
+                        </div>
+                        <textarea id="svgRawInput" rows="10" spellcheck="false" class="w-full rounded-lg bg-cad-950 border border-cad-700 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 p-3 text-xs font-mono text-slate-300 outline-none resize-y select-text" placeholder="<svg viewBox='0 0 100 100'>...</svg>"></textarea>
+                    </div>
+                </div>
+
+                <!-- TAB 2: CONVERSION SETTINGS -->
+                <div id="settingsTab" class="tab-content hidden space-y-5">
+                    
+                    <!-- Machine Mode -->
+                    <div class="space-y-2">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">စက်အမျိုးအစား (Machine Mode)</label>
+                        <div class="grid grid-cols-3 gap-1.5 bg-cad-950 p-1 rounded-xl border border-cad-700/80">
+                            <button class="mode-btn active py-2 px-1 rounded-lg text-xs font-medium bg-cyan-600 text-white transition-all" data-mode="laser">
+                                Laser<br><span class="text-[10px] opacity-80">M3 / M5</span>
+                            </button>
+                            <button class="mode-btn py-2 px-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition-all" data-mode="cnc">
+                                CNC Mill<br><span class="text-[10px] opacity-80">Z-Axis</span>
+                            </button>
+                            <button class="mode-btn py-2 px-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition-all" data-mode="plotter">
+                                Plotter<br><span class="text-[10px] opacity-80">Pen Z</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Output Dimensions -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ထွက်ပေါ်မည့် အရွယ်အစား (mm)</label>
+                            <button id="lockAspectBtn" class="text-xs text-cyan-400 flex items-center gap-1 bg-cyan-950/50 border border-cyan-500/30 px-2 py-0.5 rounded" title="Aspect Ratio ထိန်းမည်">
+                                <i data-lucide="lock" class="w-3 h-3"></i>
+                                <span>အချိုးထိန်း</span>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">အကျယ် (Width mm)</span>
+                                <input type="number" id="outWidth" value="100" min="1" step="1" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-cyan-500 outline-none">
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">အမြင့် (Height mm)</span>
+                                <input type="number" id="outHeight" value="100" min="1" step="1" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-cyan-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Origin Offset -->
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">မူလနေရာ ရွှေ့ရန် (Origin Offset mm)</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Offset X (mm)</span>
+                                <input type="number" id="offsetX" value="0" step="1" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-cyan-500 outline-none">
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Offset Y (mm)</span>
+                                <input type="number" id="offsetY" value="0" step="1" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-cyan-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Speeds / Feedrate -->
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">အမြန်နှုန်း (Speed mm/min)</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Feedrate (G1)</span>
+                                <input type="number" id="feedrate" value="1200" min="10" step="50" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-cyan-500 outline-none">
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Rapid Travel (G0)</span>
+                                <input type="number" id="travelSpeed" value="3000" min="100" step="100" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-cyan-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Laser Specific Settings -->
+                    <div id="laserSettings" class="space-y-3 p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/20">
+                        <div class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="flame" class="w-3.5 h-3.5"></i> Laser ဆက်တင်များ
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Power (S: 0-1000)</span>
+                                <input type="number" id="laserPower" value="800" min="0" max="1000" step="10" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-emerald-500 outline-none">
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">On Command</span>
+                                <select id="laserCmd" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-2 py-1.5 text-sm text-white focus:border-emerald-500 outline-none">
+                                    <option value="M3">M3 (Constant)</option>
+                                    <option value="M4">M4 (Dynamic)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CNC Specific Settings -->
+                    <div id="cncSettings" class="hidden space-y-3 p-3 rounded-xl bg-blue-950/20 border border-blue-500/20">
+                        <div class="text-xs font-semibold text-blue-400 flex items-center gap-1.5">
+                            <i data-lucide="drill" class="w-3.5 h-3.5"></i> CNC Z-Axis ဆက်တင်များ
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Safe Z (mm)</span>
+                                <input type="number" id="cncSafeZ" value="5" step="0.5" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-2 py-1.5 text-sm text-white focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Cut Z (mm)</span>
+                                <input type="number" id="cncCutZ" value="-1.5" step="0.5" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-2 py-1.5 text-sm text-white focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Passes</span>
+                                <input type="number" id="cncPasses" value="1" min="1" max="20" step="1" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-2 py-1.5 text-sm text-white focus:border-blue-500 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block mb-1">Plunge Feedrate (mm/min)</span>
+                            <input type="number" id="cncPlungeRate" value="300" min="10" step="50" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Plotter Specific Settings -->
+                    <div id="plotterSettings" class="hidden space-y-3 p-3 rounded-xl bg-purple-950/20 border border-purple-500/20">
+                        <div class="text-xs font-semibold text-purple-400 flex items-center gap-1.5">
+                            <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> Pen Plotter ဆက်တင်များ
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Pen Up Z (mm)</span>
+                                <input type="number" id="penUpZ" value="5" step="0.5" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-purple-500 outline-none">
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block mb-1">Pen Down Z (mm)</span>
+                                <input type="number" id="penDownZ" value="0" step="0.5" class="w-full bg-cad-950 border border-cad-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-purple-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Curve Resolution -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">အကွေ့အဆန့် တိကျမှု (Curve Resolution)</label>
+                            <span id="toleranceVal" class="text-xs font-mono text-cyan-400">0.5 mm</span>
+                        </div>
+                        <input type="range" id="curveTolerance" min="0.1" max="3.0" step="0.1" value="0.5" class="w-full">
+                        <p class="text-[10px] text-slate-500">တန်ဖိုးနည်းလေ အကွေ့များ ပိုမိုချောမွေ့ပြီး G-code လိုင်းအရေအတွက် ပိုများလာမည်။</p>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Sidebar Footer Action -->
+            <div class="p-3 border-t border-cad-700/80 bg-cad-950/60 shrink-0">
+                <button id="convertSidebarBtn" class="w-full py-2.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer">
+                    <i data-lucide="play-circle" class="w-4 h-4"></i>
+                    G-code ပြောင်းမည် (Convert)
+                </button>
+            </div>
+        </aside>
+
+        <!-- Center & Right Area: Viewer + Output -->
+        <main class="flex-1 flex flex-col overflow-hidden bg-cad-950">
+            
+            <!-- Top: Interactive Toolpath Canvas Viewer -->
+            <div class="flex-1 relative overflow-hidden flex flex-col min-h-[300px]">
+                
+                <!-- Canvas Floating Toolbar (Layers & View) -->
+                <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+                    <!-- Layer Toggles -->
+                    <div class="flex items-center gap-1.5 bg-cad-900/90 backdrop-blur border border-cad-700/80 p-1.5 rounded-lg pointer-events-auto shadow-xl">
+                        <label class="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-cad-800 cursor-pointer text-xs">
+                            <input type="checkbox" id="layerSvg" checked class="accent-slate-400">
+                            <span class="w-2.5 h-2.5 rounded-full bg-slate-400/50 border border-slate-300"></span>
+                            <span class="hidden sm:inline text-slate-300">SVG</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-cad-800 cursor-pointer text-xs">
+                            <input type="checkbox" id="layerRapid" checked class="accent-orange-500">
+                            <span class="w-3 h-0 border-t-2 border-dashed border-orange-500"></span>
+                            <span class="hidden sm:inline text-orange-400">G0 Rapid</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-cad-800 cursor-pointer text-xs">
+                            <input type="checkbox" id="layerCut" checked class="accent-cyan-400">
+                            <span class="w-3 h-0.5 bg-cyan-400"></span>
+                            <span class="hidden sm:inline text-cyan-400">G1 Cut</span>
+                        </label>
+                    </div>
+
+                    <!-- Zoom Controls -->
+                    <div class="flex items-center gap-1 bg-cad-900/90 backdrop-blur border border-cad-700/80 p-1 rounded-lg pointer-events-auto shadow-xl">
+                        <button id="zoomInBtn" class="p-1.5 rounded hover:bg-cad-800 text-slate-300 hover:text-white" title="Zoom In">
+                            <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                        </button>
+                        <button id="zoomOutBtn" class="p-1.5 rounded hover:bg-cad-800 text-slate-300 hover:text-white" title="Zoom Out">
+                            <i data-lucide="zoom-out" class="w-4 h-4"></i>
+                        </button>
+                        <div class="w-px h-4 bg-cad-700 mx-0.5"></div>
+                        <button id="fitViewBtn" class="px-2 py-1 rounded hover:bg-cad-800 text-xs font-medium text-cyan-400 flex items-center gap-1" title="Fit to View">
+                            <i data-lucide="maximize" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Fit</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Coordinates Readout -->
+                <div class="absolute bottom-14 left-3 bg-cad-900/80 backdrop-blur border border-cad-700/60 px-2.5 py-1 rounded text-[11px] font-mono text-slate-300 pointer-events-none z-10">
+                    X: <span id="mouseX" class="text-cyan-400">0.0</span> mm | Y: <span id="mouseY" class="text-cyan-400">0.0</span> mm
+                </div>
+
+                <!-- HTML5 Canvas -->
+                <canvas id="toolpathCanvas" class="w-full h-full cursor-grab active:cursor-grabbing block"></canvas>
+
+                <!-- Bottom Floating Simulation Controls -->
+                <div class="bg-cad-900 border-t border-cad-700/80 px-3 py-2 flex items-center gap-3 shrink-0 z-10">
+                    <div class="flex items-center gap-1.5">
+                        <button id="simPlayBtn" class="w-8 h-8 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white flex items-center justify-center transition-colors" title="Play / Pause Simulation">
+                            <i data-lucide="play" class="w-4 h-4 ml-0.5" id="simPlayIcon"></i>
+                        </button>
+                        <button id="simResetBtn" class="w-8 h-8 rounded-lg bg-cad-800 hover:bg-cad-700 text-slate-300 flex items-center justify-center border border-cad-700 transition-colors" title="Reset Simulation">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="flex-1 flex items-center gap-2">
+                        <span id="simProgressText" class="text-[11px] font-mono text-slate-400 w-10 text-right">0%</span>
+                        <input type="range" id="simProgressBar" min="0" max="100" value="0" step="0.1" class="flex-1">
+                    </div>
+
+                    <!-- Speed Selector -->
+                    <div class="hidden sm:flex items-center gap-1.5 text-xs text-slate-400">
+                        <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                        <select id="simSpeed" class="bg-cad-950 border border-cad-700 rounded px-1.5 py-1 text-xs text-slate-200 outline-none">
+                            <option value="0.5">0.5x</option>
+                            <option value="1" selected>1x</option>
+                            <option value="2">2x</option>
+                            <option value="5">5x</option>
+                            <option value="10">10x</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom: G-code Output & Stats Panel -->
+            <div class="h-56 sm:h-64 bg-cad-900 border-t border-cad-700/80 flex flex-col shrink-0">
+                <!-- Stats & Actions Header -->
+                <div class="px-4 py-2 bg-cad-950/70 border-b border-cad-700/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400">ဖြတ်တောက်မှု (Cut):</span>
+                            <span id="statCutDist" class="font-mono text-cyan-400 font-medium">0.0 mm</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400">အမြန်ရွှေ့ (Rapid):</span>
+                            <span id="statRapidDist" class="font-mono text-orange-400 font-medium">0.0 mm</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400">ကြာချိန် (Est. Time):</span>
+                            <span id="statTime" class="font-mono text-emerald-400 font-medium">00:00</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400">လိုင်းပေါင်း (Lines):</span>
+                            <span id="statLines" class="font-mono text-slate-200 font-medium">0</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button id="copyGcodeBtn" class="px-3 py-1.5 rounded-lg bg-cad-800 hover:bg-cad-700 border border-cad-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span id="copyBtnText">Copy G-code</span>
+                        </button>
+                        <button id="downloadGcodeBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>Download .gcode</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- G-code Textarea -->
+                <div class="flex-1 relative overflow-hidden">
+                    <textarea id="gcodeOutput" readonly spellcheck="false" class="w-full h-full bg-cad-950 p-3 font-mono text-xs text-emerald-400/90 leading-relaxed outline-none resize-none select-text" placeholder="G-code ရလဒ်များ ဤနေရာတွင် ပေါ်လာပါမည်..."></textarea>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Hidden SVG Sandbox for native getTotalLength / getPointAtLength -->
+    <div id="svgSandbox" style="position:absolute; width:0; height:0; overflow:hidden; visibility:hidden; pointer-events:none;"></div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-cad-800 border border-cyan-500/50 text-white px-4 py-2.5 rounded-xl shadow-2xl text-sm flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-cyan-400"></i>
+        <span id="toastMsg">Notification</span>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // ==========================================
+        // 1. BUILT-IN SAMPLE SVGs
+        // ==========================================
+        const SAMPLES = {
+            gear: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+  <path d="M53,10 L67,10 L70,22 A36,36 0 0,1 80,26 L90,19 L100,29 L93,39 A36,36 0 0,1 97,49 L109,52 L109,66 L97,69 A36,36 0 0,1 93,79 L100,89 L90,99 L80,92 A36,36 0 0,1 70,96 L67,108 L53,108 L50,96 A36,36 0 0,1 40,92 L30,99 L20,89 L27,79 A36,36 0 0,1 23,69 L11,66 L11,52 L23,49 A36,36 0 0,1 27,39 L20,29 L30,19 L40,26 A36,36 0 0,1 50,22 Z" fill="none" stroke="black" stroke-width="1"/>
+  <circle cx="60" cy="59" r="16" fill="none" stroke="black" stroke-width="1"/>
+  <circle cx="60" cy="59" r="6" fill="none" stroke="black" stroke-width="1"/>
+</svg>`,
+            star: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <polygon points="50,5 63,36 97,38 71,60 79,93 50,75 21,93 29,60 3,38 37,36" fill="none" stroke="black" stroke-width="1"/>
+  <circle cx="50" cy="52" r="10" fill="none" stroke="black" stroke-width="1"/>
+</svg>`,
+            heart: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <path d="M50,88 C50,88 12,62 12,34 C12,18 25,8 38,8 C45,8 48,14 50,18 C52,14 55,8 62,8 C75,8 88,18 88,34 C88,62 50,88 50,88 Z" fill="none" stroke="black" stroke-width="1"/>
+</svg>`,
+            shapes: `<svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
+  <rect x="10" y="10" width="45" height="35" rx="4" fill="none" stroke="black"/>
+  <circle cx="90" cy="28" r="18" fill="none" stroke="black"/>
+  <ellipse cx="32" cy="74" rx="22" ry="14" fill="none" stroke="black"/>
+  <polygon points="90,55 110,88 70,88" fill="none" stroke="black"/>
+  <line x1="60" y1="10" x2="60" y2="90" stroke="black"/>
+</svg>`
+        };
+
+        // ==========================================
+        // 2. APPLICATION STATE
+        // ==========================================
+        const state = {
+            mode: 'laser', // laser | cnc | plotter
+            lockAspect: true,
+            svgAspectRatio: 1,
+            paths: [], // Array of subpaths: [{ points: [{x,y}, ...] }] in mm coordinates (Y-up)
+            segments: [], // Flattened G0/G1 segments for simulation & rendering
+            totalCutDist: 0,
+            totalRapidDist: 0,
+            bounds: { minX: 0, minY: 0, maxX: 100, maxY: 100 },
+            // Camera / Viewport
+            cam: { x: 0, y: 0, scale: 3 },
+            isDragging: false,
+            dragStart: { x: 0, y: 0 },
+            // Simulation
+            sim: {
+                playing: false,
+                progress: 0, // 0 to 1
+                totalLength: 0,
+                lastTime: 0,
+                rafId: null
+            }
+        };
+
+        // DOM Elements
+        const canvas = document.getElementById('toolpathCanvas');
+        const ctx = canvas.getContext('2d');
+        const svgRawInput = document.getElementById('svgRawInput');
+        const svgSandbox = document.getElementById('svgSandbox');
+        const gcodeOutput = document.getElementById('gcodeOutput');
+
+        // ==========================================
+        // 3. UI HELPER FUNCTIONS
+        // ==========================================
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        function formatTime(minutes) {
+            if (!isFinite(minutes) || minutes <= 0) return '00:00';
+            const totalSeconds = Math.ceil(minutes * 60);
+            const hrs = Math.floor(totalSeconds / 3600);
+            const mins = Math.floor((totalSeconds % 3600) / 60);
+            const secs = totalSeconds % 60;
+            if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, '0')}m`;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // ==========================================
+        // 4. SVG PARSING & CURVE FLATTENING
+        // ==========================================
+        /**
+         * Splits a multi-subpath SVG `d` string on M/m commands so G0 rapid moves
+         * are accurately generated between disconnected shapes.
+         */
+        function splitPathD(d) {
+            if (!d) return [];
+            const tokens = d.match(/[a-zA-Z][^a-zA-Z]*/g);
+            if (!tokens) return [];
+
+            const subpaths = [];
+            let current = [];
+            let curX = 0, curY = 0;
+
+            for (let t of tokens) {
+                const cmd = t[0];
+                const isMove = cmd === 'M' || cmd === 'm';
+
+                if (isMove && current.length > 0) {
+                    subpaths.push(current.join(' '));
+                    current = [];
+                }
+
+                // Convert relative first moveto of a split subpath to absolute
+                if (isMove && current.length === 0 && cmd === 'm') {
+                    const nums = t.slice(1).trim().split(/[\s,]+/).map(Number);
+                    if (nums.length >= 2) {
+                        curX += nums[0];
+                        curY += nums[1];
+                        const rest = nums.slice(2);
+                        current.push(`M ${curX} ${curY}` + (rest.length ? ` l ${rest.join(' ')}` : ''));
+                        continue;
+                    }
+                }
+                current.push(t.trim());
+            }
+            if (current.length > 0) {
+                subpaths.push(current.join(' '));
+            }
+            return subpaths;
+        }
+
+        /**
+         * Converts basic SVG elements (rect, circle, ellipse, line, polyline, polygon)
+         * into SVG path `d` strings.
+         */
+        function shapeToPathD(el) {
+            const tag = el.tagName.toLowerCase();
+            const num = (attr, def = 0) => parseFloat(el.getAttribute(attr)) || def;
+
+            if (tag === 'path') {
+                return el.getAttribute('d') || '';
+            }
+            if (tag === 'rect') {
+                const x = num('x'), y = num('y'), w = num('width'), h = num('height');
+                let rx = num('rx', num('ry')), ry = num('ry', rx);
+                rx = Math.min(rx, w / 2);
+                ry = Math.min(ry, h / 2);
+                if (rx > 0 && ry > 0) {
+                    return `M ${x + rx},${y} H ${x + w - rx} A ${rx},${ry} 0 0 1 ${x + w},${y + ry} V ${y + h - ry} A ${rx},${ry} 0 0 1 ${x + w - rx},${y + h} H ${x + rx} A ${rx},${ry} 0 0 1 ${x},${y + h - ry} V ${y + ry} A ${rx},${ry} 0 0 1 ${x + rx},${y} Z`;
+                }
+                return `M ${x},${y} H ${x + w} V ${y + h} H ${x} Z`;
+            }
+            if (tag === 'circle') {
+                const cx = num('cx'), cy = num('cy'), r = num('r');
+                if (r <= 0) return '';
+                return `M ${cx - r},${cy} A ${r},${r} 0 1 0 ${cx + r},${cy} A ${r},${r} 0 1 0 ${cx - r},${cy} Z`;
+            }
+            if (tag === 'ellipse') {
+                const cx = num('cx'), cy = num('cy'), rx = num('rx'), ry = num('ry');
+                if (rx <= 0 || ry <= 0) return '';
+                return `M ${cx - rx},${cy} A ${rx},${ry} 0 1 0 ${cx + rx},${cy} A ${rx},${ry} 0 1 0 ${cx - rx},${cy} Z`;
+            }
+            if (tag === 'line') {
+                return `M ${num('x1')},${num('y1')} L ${num('x2')},${num('y2')}`;
+            }
+            if (tag === 'polyline' || tag === 'polygon') {
+                const pts = (el.getAttribute('points') || '').trim().split(/[\s,]+/).filter(Boolean);
+                if (pts.length < 4) return '';
+                let d = `M ${pts[0]},${pts[1]}`;
+                for (let i = 2; i < pts.length; i += 2) {
+                    d += ` L ${pts[i]},${pts[i + 1]}`;
+                }
+                if (tag === 'polygon') d += ' Z';
+                return d;
+            }
+            return '';
+        }
+
+        function parseAndConvertSVG(updateDimensions = false) {
+            const raw = svgRawInput.value.trim();
+            if (!raw) {
+                showToast('SVG ကုဒ် ထည့်သွင်းပေးပါ');
+                return;
+            }
+
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(raw, 'image/svg+xml');
+            const svgEl = doc.querySelector('svg');
+            if (!svgEl || doc.querySelector('parsererror')) {
+                showToast('SVG XML ပုံစံ မှားယွင်းနေပါသည်');
+                return;
+            }
+
+            // Prepare sandbox SVG for native geometry calculations
+            svgSandbox.innerHTML = '';
+            const workSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svgSandbox.appendChild(workSvg);
+
+            const tolerance = parseFloat(document.getElementById('curveTolerance').value) || 0.5;
+            const rawPolylines = [];
+
+            const elements = svgEl.querySelectorAll('path, rect, circle, ellipse, line, polyline, polygon');
+            elements.forEach(el => {
+                const d = shapeToPathD(el);
+                if (!d) return;
+
+                const subpaths = splitPathD(d);
+                subpaths.forEach(subD => {
+                    const pEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    pEl.setAttribute('d', subD);
+                    workSvg.appendChild(pEl);
+
+                    try {
+                        const len = pEl.getTotalLength();
+                        if (!len || !isFinite(len) || len < 0.001) return;
+
+                        // Sample accurately using browser's native getPointAtLength
+                        const steps = Math.max(2, Math.ceil(len / Math.max(0.1, tolerance)));
+                        const pts = [];
+                        for (let i = 0; i <= steps; i++) {
+                            const pt = pEl.getPointAtLength((i / steps) * len);
+                            pts.push({ x: pt.x, y: pt.y });
+                        }
+                        if (pts.length >= 2) rawPolylines.push(pts);
+                    } catch (e) {
+                        console.warn('Skipping invalid path segment:', e);
+                    }
+                });
+            });
+
+            if (rawPolylines.length === 0) {
+                showToast('SVG ထဲတွင် လမ်းကြောင်း (Path) မတွေ့ပါ');
+                return;
+            }
+
+            // Compute raw bounding box
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            rawPolylines.forEach(poly => {
+                poly.forEach(p => {
+                    if (p.x < minX) minX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y > maxY) maxY = p.y;
+                });
+            });
+
+            const rawW = Math.max(0.001, maxX - minX);
+            const rawH = Math.max(0.001, maxY - minY);
+            state.svgAspectRatio = rawW / rawH;
+
+            const outWidthInput = document.getElementById('outWidth');
+            const outHeightInput = document.getElementById('outHeight');
+
+            if (updateDimensions || state.lockAspect) {
+                const w = parseFloat(outWidthInput.value) || 100;
+                if (state.lockAspect) {
+                    outHeightInput.value = (w / state.svgAspectRatio).toFixed(1);
+                }
+            }
+
+            const targetW = parseFloat(outWidthInput.value) || 100;
+            const targetH = parseFloat(outHeightInput.value) || (targetW / state.svgAspectRatio);
+            const scaleX = targetW / rawW;
+            const scaleY = targetH / rawH;
+            const offsetX = parseFloat(document.getElementById('offsetX').value) || 0;
+            const offsetY = parseFloat(document.getElementById('offsetY').value) || 0;
+
+            // Transform to mm space (Flip Y so CAD origin (0,0) is bottom-left!)
+            state.paths = rawPolylines.map(poly =>
+                poly.map(p => ({
+                    x: (p.x - minX) * scaleX + offsetX,
+                    y: (maxY - p.y) * scaleY + offsetY
+                }))
+            );
+
+            state.bounds = {
+                minX: offsetX,
+                minY: offsetY,
+                maxX: offsetX + targetW,
+                maxY: offsetY + targetH
+            };
+
+            generateGcode();
+            fitToView();
+            resetSimulation();
+            drawCanvas();
+        }
+
+        // ==========================================
+        // 5. G-CODE GENERATION
+        // ==========================================
+        function generateGcode() {
+            const mode = state.mode;
+            const feedrate = parseFloat(document.getElementById('feedrate').value) || 1200;
+            const travelSpeed = parseFloat(document.getElementById('travelSpeed').value) || 3000;
+
+            // Laser params
+            const laserPower = parseInt(document.getElementById('laserPower').value, 10) || 800;
+            const laserCmd = document.getElementById('laserCmd').value || 'M3';
+
+            // CNC params
+            const cncSafeZ = parseFloat(document.getElementById('cncSafeZ').value) || 5;
+            const cncCutZ = parseFloat(document.getElementById('cncCutZ').value) || -1.5;
+            const cncPasses = Math.max(1, parseInt(document.getElementById('cncPasses').value, 10) || 1);
+            const cncPlunge = parseFloat(document.getElementById('cncPlungeRate').value) || 300;
+
+            // Plotter params
+            const penUpZ = parseFloat(document.getElementById('penUpZ').value) || 5;
+            const penDownZ = parseFloat(document.getElementById('penDownZ').value) || 0;
+
+            const lines = [
+                `; Generated by SVG to G-code Studio (မြန်မာ)`,
+                `; Mode: ${mode.toUpperCase()}`,
+                `; Size: ${(state.bounds.maxX - state.bounds.minX).toFixed(1)} x ${(state.bounds.maxY - state.bounds.minY).toFixed(1)} mm`,
+                `G21 ; Set units to millimeters`,
+                `G90 ; Absolute positioning`
+            ];
+
+            if (mode === 'laser') {
+                lines.push(`M5 ; Ensure laser is off`);
+            } else if (mode === 'cnc') {
+                lines.push(`G0 Z${cncSafeZ.toFixed(2)} F${travelSpeed}`);
+                lines.push(`M3 S1000 ; Spindle on`);
+            } else if (mode === 'plotter') {
+                lines.push(`G0 Z${penUpZ.toFixed(2)} F${travelSpeed} ; Pen Up`);
+            }
+
+            state.segments = [];
+            let curX = 0, curY = 0;
+            let totalCutDist = 0;
+            let totalRapidDist = 0;
+            const passes = mode === 'cnc' ? cncPasses : 1;
+
+            for (let pass = 1; pass <= passes; pass++) {
+                if (mode === 'cnc' && passes > 1) {
+                    lines.push(`; --- Pass ${pass} of ${passes} ---`);
+                }
+                const targetZ = mode === 'cnc' ? (cncCutZ / passes) * pass : penDownZ;
+
+                state.paths.forEach((pts, idx) => {
+                    if (pts.length < 2) return;
+                    const start = pts[0];
+
+                    // Rapid Move (G0) to start of subpath
+                    const rapidDist = Math.hypot(start.x - curX, start.y - curY);
+                    if (rapidDist > 0.001) {
+                        totalRapidDist += rapidDist;
+                        state.segments.push({
+                            type: 'rapid',
+                            x1: curX, y1: curY,
+                            x2: start.x, y2: start.y,
+                            len: rapidDist
+                        });
+                    }
+                    lines.push(`; Subpath ${idx + 1}`);
+                    lines.push(`G0 X${start.x.toFixed(3)} Y${start.y.toFixed(3)} F${travelSpeed}`);
+
+                    // Engage tool
+                    if (mode === 'laser') {
+                        lines.push(`${laserCmd} S${laserPower}`);
+                    } else if (mode === 'cnc') {
+                        lines.push(`G1 Z${targetZ.toFixed(3)} F${cncPlunge}`);
+                    } else if (mode === 'plotter') {
+                        lines.push(`G1 Z${penDownZ.toFixed(3)} F${feedrate} ; Pen Down`);
+                    }
+
+                    curX = start.x;
+                    curY = start.y;
+
+                    // Cut / Draw Moves (G1)
+                    for (let i = 1; i < pts.length; i++) {
+                        const p = pts[i];
+                        const dist = Math.hypot(p.x - curX, p.y - curY);
+                        if (dist > 0.0005) {
+                            totalCutDist += dist;
+                            state.segments.push({
+                                type: 'cut',
+                                x1: curX, y1: curY,
+                                x2: p.x, y2: p.y,
+                                len: dist
+                            });
+                            const fStr = i === 1 ? ` F${feedrate}` : '';
+                            lines.push(`G1 X${p.x.toFixed(3)} Y${p.y.toFixed(3)}${fStr}`);
+                            curX = p.x;
+                            curY = p.y;
+                        }
+                    }
+
+                    // Disengage tool
+                    if (mode === 'laser') {
+                        lines.push(`M5`);
+                    } else if (mode === 'cnc') {
+                        lines.push(`G0 Z${cncSafeZ.toFixed(2)}`);
+                    } else if (mode === 'plotter') {
+                        lines.push(`G0 Z${penUpZ.toFixed(2)} ; Pen Up`);
+                    }
+                });
+            }
+
+            // Footer
+            lines.push(`; End of program`);
+            lines.push(`G0 X0 Y0 F${travelSpeed}`);
+            lines.push(`M2 ; Program end`);
+
+            const gcodeText = lines.join('\n');
+            gcodeOutput.value = gcodeText;
+
+            state.totalCutDist = totalCutDist;
+            state.totalRapidDist = totalRapidDist;
+            state.sim.totalLength = totalCutDist + totalRapidDist;
+
+            // Estimated time in minutes
+            const estMinutes = (totalCutDist / feedrate) + (totalRapidDist / travelSpeed);
+            document.getElementById('statCutDist').textContent = `${totalCutDist.toFixed(1)} mm`;
+            document.getElementById('statRapidDist').textContent = `${totalRapidDist.toFixed(1)} mm`;
+            document.getElementById('statTime').textContent = formatTime(estMinutes);
+            document.getElementById('statLines').textContent = lines.length.toLocaleString();
+        }
+
+        // ==========================================
+        // 6. INTERACTIVE 2D CANVAS RENDERER
+        // ==========================================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = (rect.height - 48) * dpr; // account for bottom sim bar
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawCanvas();
+        }
+
+        function worldToScreen(wx, wy) {
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            return {
+                x: wx * state.cam.scale + state.cam.x,
+                y: h - (wy * state.cam.scale + state.cam.y)
+            };
+        }
+
+        function screenToWorld(sx, sy) {
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            return {
+                x: (sx - state.cam.x) / state.cam.scale,
+                y: (h - sy - state.cam.y) / state.cam.scale
+            };
+        }
+
+        function fitToView() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+            const bw = Math.max(10, state.bounds.maxX - state.bounds.minX);
+            const bh = Math.max(10, state.bounds.maxY - state.bounds.minY);
+            const pad = 60;
+
+            const scale = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh);
+            state.cam.scale = Math.max(0.2, Math.min(scale, 50));
+
+            const cx = (state.bounds.minX + state.bounds.maxX) / 2;
+            const cy = (state.bounds.minY + state.bounds.maxY) / 2;
+            state.cam.x = w / 2 - cx * state.cam.scale;
+            state.cam.y = h / 2 - cy * state.cam.scale;
+            drawCanvas();
+        }
+
+        function drawCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+
+            // Clear background
+            ctx.fillStyle = '#0a0e17';
+            ctx.fillRect(0, 0, w, h);
+
+            // Grid calculation
+            let gridStep = 10;
+            if (state.cam.scale < 1) gridStep = 50;
+            else if (state.cam.scale < 2) gridStep = 20;
+            else if (state.cam.scale > 10) gridStep = 5;
+            else if (state.cam.scale > 25) gridStep = 1;
+
+            const tl = screenToWorld(0, 0);
+            const br = screenToWorld(w, h);
+            const startX = Math.floor(tl.x / gridStep) * gridStep;
+            const endX = Math.ceil(br.x / gridStep) * gridStep;
+            const startY = Math.floor(br.y / gridStep) * gridStep;
+            const endY = Math.ceil(tl.y / gridStep) * gridStep;
+
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = '#1e293b';
+            ctx.beginPath();
+            for (let gx = startX; gx <= endX; gx += gridStep) {
+                const p = worldToScreen(gx, 0);
+                ctx.moveTo(p.x, 0);
+                ctx.lineTo(p.x, h);
+            }
+            for (let gy = startY; gy <= endY; gy += gridStep) {
+                const p = worldToScreen(0, gy);
+                ctx.moveTo(0, p.y);
+                ctx.lineTo(w, p.y);
+            }
+            ctx.stroke();
+
+            // Axes (X = Red/Rose, Y = Green/Emerald)
+            const origin = worldToScreen(0, 0);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#ef444480';
+            ctx.beginPath(); ctx.moveTo(0, origin.y); ctx.lineTo(w, origin.y); ctx.stroke();
+
+            ctx.strokeStyle = '#10b98180';
+            ctx.beginPath(); ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, h); ctx.stroke();
+
+            // Origin Marker (0,0)
+            ctx.fillStyle = '#06b6d4';
+            ctx.beginPath();
+            ctx.arc(origin.x, origin.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '10px JetBrains Mono, monospace';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('(0,0)', origin.x + 6, origin.y - 6);
+
+            const showSvg = document.getElementById('layerSvg').checked;
+            const showRapid = document.getElementById('layerRapid').checked;
+            const showCut = document.getElementById('layerCut').checked;
+
+            // Layer 1: Original SVG Outline (Subtle background reference)
+            if (showSvg && state.paths.length) {
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                state.paths.forEach(pts => {
+                    pts.forEach((p, idx) => {
+                        const sp = worldToScreen(p.x, p.y);
+                        if (idx === 0) ctx.moveTo(sp.x, sp.y);
+                        else ctx.lineTo(sp.x, sp.y);
+                    });
+                });
+                ctx.stroke();
+            }
+
+            // Layer 2: G0 Rapid Moves (Dashed orange)
+            if (showRapid && state.segments.length) {
+                ctx.strokeStyle = 'rgba(249, 115, 22, 0.7)';
+                ctx.lineWidth = 1.2;
+                ctx.setLineDash([5, 4]);
+                ctx.beginPath();
+                state.segments.forEach(seg => {
+                    if (seg.type !== 'rapid') return;
+                    const p1 = worldToScreen(seg.x1, seg.y1);
+                    const p2 = worldToScreen(seg.x2, seg.y2);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                });
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Layer 3: G1 Cut / Draw Moves (Solid cyan/emerald)
+            if (showCut && state.segments.length) {
+                ctx.strokeStyle = '#06b6d4';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                state.segments.forEach(seg => {
+                    if (seg.type !== 'cut') return;
+                    const p1 = worldToScreen(seg.x1, seg.y1);
+                    const p2 = worldToScreen(seg.x2, seg.y2);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                });
+                ctx.stroke();
+            }
+
+            // Simulation Toolhead & Executed Path
+            if (state.sim.progress > 0 && state.segments.length > 0) {
+                const targetDist = state.sim.progress * state.sim.totalLength;
+                let accum = 0;
+                let head = { x: 0, y: 0, type: 'rapid' };
+
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                for (let seg of state.segments) {
+                    if (accum + seg.len <= targetDist) {
+                        if (seg.type === 'cut') {
+                            const p1 = worldToScreen(seg.x1, seg.y1);
+                            const p2 = worldToScreen(seg.x2, seg.y2);
+                            ctx.moveTo(p1.x, p1.y);
+                            ctx.lineTo(p2.x, p2.y);
+                        }
+                        head = { x: seg.x2, y: seg.y2, type: seg.type };
+                        accum += seg.len;
+                    } else {
+                        const remain = targetDist - accum;
+                        const t = seg.len > 0 ? remain / seg.len : 0;
+                        const ix = seg.x1 + (seg.x2 - seg.x1) * t;
+                        const iy = seg.y1 + (seg.y2 - seg.y1) * t;
+                        if (seg.type === 'cut') {
+                            const p1 = worldToScreen(seg.x1, seg.y1);
+                            const p2 = worldToScreen(ix, iy);
+                            ctx.moveTo(p1.x, p1.y);
+                            ctx.lineTo(p2.x, p2.y);
+                        }
+                        head = { x: ix, y: iy, type: seg.type };
+                        break;
+                    }
+                }
+                ctx.stroke();
+
+                // Draw virtual toolhead crosshair
+                const sp = worldToScreen(head.x, head.y);
+                ctx.fillStyle = head.type === 'cut' ? '#10b981' : '#f97316';
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        // ==========================================
+        // 7. SIMULATION ANIMATION LOOP
+        // ==========================================
+        function updateSimUI() {
+            const pct = (state.sim.progress * 100).toFixed(0);
+            document.getElementById('simProgressText').textContent = `${pct}%`;
+            document.getElementById('simProgressBar').value = state.sim.progress * 100;
+            const icon = document.getElementById('simPlayIcon');
+            icon.setAttribute('data-lucide', state.sim.playing ? 'pause' : 'play');
+            lucide.createIcons();
+        }
+
+        function simLoop(timestamp) {
+            if (!state.sim.playing) return;
+            if (!state.sim.lastTime) state.sim.lastTime = timestamp;
+            const dt = (timestamp - state.sim.lastTime) / 1000;
+            state.sim.lastTime = timestamp;
+
+            const speed = parseFloat(document.getElementById('simSpeed').value) || 1;
+            const rate = 0.08 * speed; // full path in ~12.5s at 1x
+            state.sim.progress += dt * rate;
+
+            if (state.sim.progress >= 1) {
+                state.sim.progress = 1;
+                state.sim.playing = false;
+            }
+            updateSimUI();
+            drawCanvas();
+
+            if (state.sim.playing) {
+                state.sim.rafId = requestAnimationFrame(simLoop);
+            }
+        }
+
+        function resetSimulation() {
+            state.sim.playing = false;
+            state.sim.progress = 0;
+            state.sim.lastTime = 0;
+            if (state.sim.rafId) cancelAnimationFrame(state.sim.rafId);
+            updateSimUI();
+            drawCanvas();
+        }
+
+        // ==========================================
+        // 8. EVENT LISTENERS
+        // ==========================================
+        // Sidebar Tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('active', 'text-cyan-400', 'border-cyan-400');
+                    b.classList.add('text-slate-400', 'border-transparent');
+                });
+                btn.classList.add('active', 'text-cyan-400', 'border-cyan-400');
+                btn.classList.remove('text-slate-400', 'border-transparent');
+
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                document.getElementById(btn.dataset.tab).classList.remove('hidden');
+            });
+        });
+
+        // Mobile Sidebar Toggle
+        document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        // Machine Mode Selector
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-cyan-600', 'text-white');
+                    b.classList.add('text-slate-400');
+                });
+                btn.classList.add('active', 'bg-cyan-600', 'text-white');
+                btn.classList.remove('text-slate-400');
+
+                state.mode = btn.dataset.mode;
+                document.getElementById('laserSettings').classList.toggle('hidden', state.mode !== 'laser');
+                document.getElementById('cncSettings').classList.toggle('hidden', state.mode !== 'cnc');
+                document.getElementById('plotterSettings').classList.toggle('hidden', state.mode !== 'plotter');
+                generateGcode();
+            });
+        });
+
+        // Aspect Ratio Lock
+        document.getElementById('lockAspectBtn').addEventListener('click', (e) => {
+            state.lockAspect = !state.lockAspect;
+            const btn = e.currentTarget;
+            btn.innerHTML = state.lockAspect
+                ? `<i data-lucide="lock" class="w-3 h-3"></i><span>အချိုးထိန်း</span>`
+                : `<i data-lucide="unlock" class="w-3 h-3"></i><span>လွတ်လပ်</span>`;
+            lucide.createIcons();
+        });
+
+        document.getElementById('outWidth').addEventListener('input', (e) => {
+            if (state.lockAspect && state.svgAspectRatio) {
+                const w = parseFloat(e.target.value) || 0;
+                document.getElementById('outHeight').value = (w / state.svgAspectRatio).toFixed(1);
+            }
+        });
+        document.getElementById('outHeight').addEventListener('input', (e) => {
+            if (state.lockAspect && state.svgAspectRatio) {
+                const h = parseFloat(e.target.value) || 0;
+                document.getElementById('outWidth').value = (h * state.svgAspectRatio).toFixed(1);
+            }
+        });
+
+        // Curve Tolerance Label
+        document.getElementById('curveTolerance').addEventListener('input', (e) => {
+            document.getElementById('toleranceVal').textContent = `${e.target.value} mm`;
+        });
+
+        // Convert Buttons
+        ['convertTopBtn', 'convertSidebarBtn', 'applySvgCodeBtn'].forEach(id => {
+            document.getElementById(id).addEventListener('click', () => {
+                parseAndConvertSVG();
+                showToast('G-code အောင်မြင်စွာ ပြောင်းလဲပြီးပါပြီ');
+            });
+        });
+
+        // Sample SVG Buttons
+        document.querySelectorAll('.sample-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                svgRawInput.value = SAMPLES[btn.dataset.sample];
+                parseAndConvertSVG(true);
+                showToast(`${btn.textContent.trim()} နမူနာပုံကို ထည့်သွင်းပြီးပါပြီ`);
+            });
+        });
+
+        // File Dropzone & Picker
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-cyan-400', 'bg-cyan-950/20');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-cyan-400', 'bg-cyan-950/20');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-cyan-400', 'bg-cyan-950/20');
+            const file = e.dataTransfer.files[0];
+            if (file) readSvgFile(file);
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) readSvgFile(e.target.files[0]);
+        });
+        function readSvgFile(file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                svgRawInput.value = ev.target.result;
+                parseAndConvertSVG(true);
+                showToast(`${file.name} ဖိုင်ကို ဖတ်ရှုပြီးပါပြီ`);
+            };
+            reader.readAsText(file);
+        }
+
+        // Layer Toggles
+        ['layerSvg', 'layerRapid', 'layerCut'].forEach(id => {
+            document.getElementById(id).addEventListener('change', drawCanvas);
+        });
+
+        // Canvas Pan & Zoom
+        canvas.addEventListener('mousedown', (e) => {
+            state.isDragging = true;
+            state.dragStart = { x: e.clientX - state.cam.x, y: e.clientY + state.cam.y };
+        });
+        window.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const wp = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+            document.getElementById('mouseX').textContent = wp.x.toFixed(1);
+            document.getElementById('mouseY').textContent = wp.y.toFixed(1);
+
+            if (!state.isDragging) return;
+            state.cam.x = e.clientX - state.dragStart.x;
+            state.cam.y = state.dragStart.y - e.clientY;
+            drawCanvas();
+        });
+        window.addEventListener('mouseup', () => { state.isDragging = false; });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            const before = screenToWorld(mx, my);
+
+            state.cam.scale = Math.max(0.1, Math.min(state.cam.scale * zoomFactor, 100));
+            const after = worldToScreen(before.x, before.y);
+            state.cam.x += (mx - after.x);
+            state.cam.y -= (my - after.y);
+            drawCanvas();
+        }, { passive: false });
+
+        document.getElementById('zoomInBtn').addEventListener('click', () => {
+            state.cam.scale = Math.min(state.cam.scale * 1.25, 100);
+            drawCanvas();
+        });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => {
+            state.cam.scale = Math.max(state.cam.scale * 0.8, 0.1);
+            drawCanvas();
+        });
+        document.getElementById('fitViewBtn').addEventListener('click', fitToView);
+
+        // Simulation Controls
+        document.getElementById('simPlayBtn').addEventListener('click', () => {
+            if (state.sim.progress >= 1) state.sim.progress = 0;
+            state.sim.playing = !state.sim.playing;
+            state.sim.lastTime = 0;
+            updateSimUI();
+            if (state.sim.playing) state.sim.rafId = requestAnimationFrame(simLoop);
+        });
+        document.getElementById('simResetBtn').addEventListener('click', resetSimulation);
+        document.getElementById('simProgressBar').addEventListener('input', (e) => {
+            state.sim.playing = false;
+            state.sim.progress = parseFloat(e.target.value) / 100;
+            updateSimUI();
+            drawCanvas();
+        });
+
+        // Copy & Download G-code
+        document.getElementById('copyGcodeBtn').addEventListener('click', () => {
+            gcodeOutput.select();
+            document.execCommand('copy');
+            const txt = document.getElementById('copyBtnText');
+            txt.textContent = 'Copied!';
+            showToast('G-code ကို Clipboard သို့ ကူးယူပြီးပါပြီ');
+            setTimeout(() => { txt.textContent = 'Copy G-code'; }, 2000);
+        });
+
+        document.getElementById('downloadGcodeBtn').addEventListener('click', () => {
+            const blob = new Blob([gcodeOutput.value], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `output-${state.mode}.gcode`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('output.gcode ဖိုင်ကို ဒေါင်းလုဒ်ဆွဲပြီးပါပြီ');
+        });
+
+        // ==========================================
+        // 9. INITIALIZATION
+        // ==========================================
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = () => {
+            resizeCanvas();
+            // Load Gear sample by default
+            svgRawInput.value = SAMPLES.gear;
+            parseAndConvertSVG(true);
+        };
+    </script>
+</body>
+</html>
