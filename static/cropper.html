@@ -170,12 +170,18 @@ $("export").onclick=async()=>{
   ox.drawImage(img,sx,sy,sw,sh,0,0,d.pw,d.ph);
   const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed. Try lower DPI.")),"image/png"));
   const raw=await blob.arrayBuffer(),finalBlob=addDpiMetadata(raw,d.dpi);
-  const url=URL.createObjectURL(finalBlob),filename=sourceName+"_"+d.w+"x"+d.h+"ft_"+d.dpi+"dpi.png";
-  const link=document.createElement("a");link.href=url;link.download=filename;link.textContent="TAP HERE TO DOWNLOAD PNG";link.style.cssText="display:inline-block;margin-top:10px;padding:12px 16px;background:#f47b14;color:#111;font-weight:700;border-radius:8px;text-decoration:none";link.setAttribute("role","button");
-  const status=$("status");status.textContent="PNG ready · "+d.pw+" × "+d.ph+" px · "+d.dpi+" DPI metadata. If automatic download does not start, tap the button below.";
-  status.appendChild(document.createElement("br"));status.appendChild(link);
-  link.addEventListener("click",()=>{link.textContent="DOWNLOAD REQUESTED";setTimeout(()=>URL.revokeObjectURL(url),120000);},{once:true});
-  document.body.appendChild(link);link.click();
+  if(window._cropperExportUrl)URL.revokeObjectURL(window._cropperExportUrl);
+  const url=URL.createObjectURL(finalBlob);window._cropperExportUrl=url;
+  const filename=sourceName+"_"+d.w+"x"+d.h+"ft_"+d.dpi+"dpi.png";
+  const status=$("status");
+  status.textContent="PNG ready · "+d.pw+" × "+d.ph+" px · "+d.dpi+" DPI metadata. Tap the download link below to save the image.";
+  const link=document.createElement("a");
+  link.href=url;link.download=filename;link.textContent="⬇ SAVE PRINT PNG";
+  link.style.cssText="display:inline-block;margin-top:12px;padding:14px 18px;background:#f47b14;color:#111;font-weight:700;border-radius:8px;text-decoration:none;text-align:center";
+  link.setAttribute("role","button");
+  status.appendChild(document.createElement("br"));
+  status.appendChild(link);
+  link.addEventListener("click",()=>{link.textContent="DOWNLOAD STARTED";setTimeout(()=>{if(window._cropperExportUrl===url){URL.revokeObjectURL(url);window._cropperExportUrl=null}},120000)},{once:true});
  }catch(err){$("status").textContent="Export failed: "+err.message+" Reduce DPI and try again."}
  finally{out.width=1;out.height=1;$("export").disabled=false}
 };
