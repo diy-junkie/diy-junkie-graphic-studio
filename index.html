@@ -59,7 +59,7 @@ button:disabled{opacity:.5}
 <header>
  <div class="row">
   <div><h2>DIY JUNKIE GRAPHIC STUDIO</h2><p>IMAGE TO SVG VECTOR CONVERTER · READY TO USE</p></div>
-  <nav class="toolNav"><a href="#bgRemoverTab" onclick="switchStudioTab(\'bgremover\');return false;">BG REMOVER</a></nav>
+  <nav class="toolNav"><a href="#bgRemoverTab" onclick="switchStudioTab('bgremover');return false;">BG REMOVER</a></nav>
  </div>
 </header>
 <main>
@@ -150,7 +150,7 @@ function switchStudioTab(which){
  const panes={vector:document.getElementById('vectorTab'),logo:document.getElementById('logoTab'),gcode:document.getElementById('gcodeTab'),cropper:document.getElementById('printCropperTab'),bgremover:document.getElementById('bgRemoverTab')};
  const buttons={vector:document.getElementById('vectorTabBtn'),logo:document.getElementById('logoTabBtn'),gcode:document.getElementById('gcodeTabBtn'),cropper:document.getElementById('cropperTabBtn'),bgremover:null};
  Object.entries(panes).forEach(([key,pane])=>pane.classList.toggle('hidden',key!==which));
- Object.entries(buttons).forEach(([key,button])=>{button.classList.toggle('active',key===which);button.setAttribute('aria-selected',String(key===which));});
+ Object.entries(buttons).forEach(([key,button])=>{if(button){button.classList.toggle('active',key===which);button.setAttribute('aria-selected',String(key===which));}});
 }
 
 const $ = id => document.getElementById(id);
